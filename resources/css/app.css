@@ -26,3 +26,9 @@
 .fi-topbar-start .fi-logo {
     text-align: center;
 }
+
+/* === TAMBAHKAN INI AGAR MODE GELAPNYA ELEGAN & TIDAK HITAM PEKAT === */
+.dark .fi-main {
+    background-color: #0f172a !important;
+    /* Warna abu-abu gelap kebiruan yang nyaman di mata */
+}

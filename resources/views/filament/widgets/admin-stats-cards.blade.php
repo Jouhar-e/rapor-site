@@ -1,43 +1,80 @@
 <x-filament-widgets::widget>
-    {{-- Container Grid: Otomatis membagi menjadi 4 kolom di layar besar, dan susun ke bawah di HP --}}
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+    <x-filament::section style="height: 100%;">
 
-        @foreach ($cards as $card)
-        @php
-        $t = $theme[$card['color']];
-        @endphp
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
 
-        {{-- Card Box --}}
-        <div style="display: flex; align-items: center; justify-content: space-between; background-color: #ffffff; padding: 1.5rem; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); border: 1px solid #e5e7eb;">
+            @foreach ($cards as $card)
+                @php
+                    // Palet warna agar background ikon tidak flat dan menyesuaikan mode gelap
+                    $themeColors = [
+                        'primary' => [
+                            'bg' => 'bg-blue-50 dark:bg-blue-900/30',
+                            'text' => 'text-blue-600 dark:text-blue-400',
+                        ],
+                        'success' => [
+                            'bg' => 'bg-emerald-50 dark:bg-emerald-900/30',
+                            'text' => 'text-emerald-600 dark:text-emerald-400',
+                        ],
+                        'warning' => [
+                            'bg' => 'bg-amber-50 dark:bg-amber-900/30',
+                            'text' => 'text-amber-600 dark:text-amber-400',
+                        ],
+                        'info' => ['bg' => 'bg-sky-50 dark:bg-sky-900/30', 'text' => 'text-sky-600 dark:text-sky-400'],
+                        'danger' => [
+                            'bg' => 'bg-rose-50 dark:bg-rose-900/30',
+                            'text' => 'text-rose-600 dark:text-rose-400',
+                        ],
+                        'gray' => [
+                            'bg' => 'bg-gray-100 dark:bg-slate-700/50',
+                            'text' => 'text-gray-700 dark:text-slate-300',
+                        ],
+                    ];
 
-            {{-- Bagian Kiri: Informasi Teks --}}
-            <div style="display: flex; flex-direction: column; gap: 0.3rem;">
+                    $colorKey = $card['color'] ?? 'primary';
+                    $bgClass = $themeColors[$colorKey]['bg'] ?? $themeColors['primary']['bg'];
+                    $textClass = $themeColors[$colorKey]['text'] ?? $themeColors['primary']['text'];
+                @endphp
 
-                {{-- Label (Misal: Total Warga Belajar) --}}
-                <span style="font-size: 0.875rem; font-weight: 500; color: #6b7280;">
-                    {{ $card['label'] }}
-                </span>
+                {{-- Card Box --}}
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.5rem; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
+                    class="bg-white dark:bg-slate-800/80 border-gray-200 dark:border-slate-700/60 shadow-sm">
 
-                {{-- Value Angka Besar --}}
-                <span style="font-size: 1.875rem; font-weight: 700; color: #111827; line-height: 1.2;">
-                    {{ $card['value'] }}
-                </span>
+                    {{-- Bagian Kiri: Informasi Teks --}}
+                    <div style="display: flex; flex-direction: column; gap: 0.3rem;">
 
-                {{-- Trend (Misal: +2 bulan ini) --}}
-                <span style="font-size: 0.875rem; font-weight: 500; color: {{ $t['text'] ?? $t['icon'] }};">
-                    {{ $card['trend'] }}
-                </span>
+                        {{-- Label --}}
+                        <span style="font-size: 0.875rem; font-weight: 500;" class="text-gray-500 dark:text-slate-400">
+                            {{ $card['label'] }}
+                        </span>
 
-            </div>
+                        {{-- Value Angka Besar --}}
+                        <span style="font-size: 1.875rem; font-weight: 700; line-height: 1.2;"
+                            class="text-gray-900 dark:text-white">
+                            {{ $card['value'] }}
+                        </span>
 
-            {{-- Bagian Kanan: Ikon dalam Kotak --}}
-            <div style="display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 1rem; background-color: {{ $t['bg'] }}; color: {{ $t['icon'] }};">
-                <x-filament::icon :icon="$card['icon']" style="width: 28px; height: 28px;" />
-            </div>
+                        {{-- Trend --}}
+                        @if (!empty($card['trend']))
+                            <span style="font-size: 0.875rem; font-weight: 500;"
+                                class="text-emerald-600 dark:text-emerald-400">
+                                {{ $card['trend'] }}
+                            </span>
+                        @endif
+
+                    </div>
+
+                    {{-- Bagian Kanan: Ikon dalam Kotak --}}
+                    <div style="display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 1rem;"
+                        class="{{ $bgClass }} {{ $textClass }}">
+                        <span
+                            style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">
+                            <x-filament::icon :icon="$card['icon']" class="w-7 h-7" />
+                        </span>
+                    </div>
+
+                </div>
+            @endforeach
 
         </div>
-
-        @endforeach
-
-    </div>
+    </x-filament::section>
 </x-filament-widgets::widget>
