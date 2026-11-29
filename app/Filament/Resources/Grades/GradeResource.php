@@ -10,6 +10,7 @@ use App\Models\Grade;
 use App\Models\HomeroomTeacher;
 use App\Models\Learner;
 use App\Models\Semester;
+use App\Models\Subject;
 use App\Services\GradeService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -29,6 +30,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use UnitEnum;
 
 class GradeResource extends Resource
@@ -64,31 +66,14 @@ class GradeResource extends Resource
                         Grid::make(2)->schema([
                             Select::make('learner_id')
                                 ->label('Peserta Didik')
-                                ->options(function (): array {
-                                    $user = Filament::auth()->user();
-                                    $classIds = HomeroomTeacher::where('user_id', $user->id)
-                                        ->pluck('class_id');
-
-                                    if ($classIds->isNotEmpty()) {
-                                        $learnerIds = ClassLearner::whereIn('class_id', $classIds)
-                                            ->pluck('learner_id');
-
-                                        return Learner::whereIn('id', $learnerIds)
-                                            ->pluck('name', 'id')
-                                            ->toArray();
-                                    }
-
-                                    if ($user->hasRole('admin')) {
-                                        return Learner::pluck('name', 'id')->toArray();
-                                    }
-
-                                    return [];
-                                })
+                                ->options(fn ($livewire = null): array => static::getLearnerOptions($livewire))
+                                ->live()
+                                ->afterStateUpdated(fn (Set $set) => $set('subject_id', null))
                                 ->searchable()
                                 ->required(),
                             Select::make('subject_id')
                                 ->label('Mata Pelajaran')
-                                ->relationship('subject', 'name')
+                                ->options(fn (Get $get, $livewire = null): array => static::getSubjectOptions($get('learner_id'), $livewire, $get('subject_id')))
                                 ->searchable()
                                 ->required(),
                             Select::make('academic_year_id')
@@ -341,6 +326,117 @@ class GradeResource extends Resource
                         ->visible(fn () => auth()->check()),
                 ]),
             ]);
+    }
+
+    /** @return array<int|string, string> */
+    public static function getLearnerOptions(mixed $livewire = null): array
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user) {
+            return [];
+        }
+
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+        $classIds = static::getSelectedClassIds($livewire);
+
+        if ($classIds === null && $homeroomClassIds->isNotEmpty()) {
+            $classIds = $homeroomClassIds;
+        }
+
+        if ($classIds === null && ! $user->hasRole('admin')) {
+            return [];
+        }
+
+        if ($classIds !== null) {
+            if ($homeroomClassIds->isNotEmpty()) {
+                $classIds = $classIds->intersect($homeroomClassIds);
+            }
+
+            if ($classIds->isEmpty()) {
+                return [];
+            }
+        }
+
+        $query = Learner::query();
+
+        if ($classIds !== null) {
+            $query->whereIn('id', ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id'));
+        }
+
+        return $query->orderBy('name')->pluck('name', 'id')->toArray();
+    }
+
+    /**
+     * @param  mixed  $learnerId
+     * @param  mixed  $livewire
+     * @param  mixed  $currentSubjectId
+     * @return array<int|string, string>
+     */
+    public static function getSubjectOptions($learnerId = null, $livewire = null, $currentSubjectId = null): array
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user) {
+            return [];
+        }
+
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+        $selectedClassIds = static::getSelectedClassIds($livewire);
+        $classIds = null;
+
+        if (filled($learnerId)) {
+            $classIds = ClassLearner::where('learner_id', $learnerId)->pluck('class_id');
+        } elseif ($selectedClassIds !== null) {
+            $classIds = $selectedClassIds;
+        } elseif ($homeroomClassIds->isNotEmpty()) {
+            $classIds = $homeroomClassIds;
+        }
+
+        if ($classIds !== null && $homeroomClassIds->isNotEmpty()) {
+            $classIds = $classIds->intersect($homeroomClassIds);
+        }
+
+        if ($classIds !== null && $classIds->isEmpty()) {
+            return static::getSubjectOptionsByIds(filled($currentSubjectId) ? [$currentSubjectId] : []);
+        }
+
+        $options = Subject::query()
+            ->when($classIds !== null, fn (Builder $query) => $query->whereIn('class_id', $classIds))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
+
+        if (filled($currentSubjectId) && ! array_key_exists($currentSubjectId, $options)) {
+            $options += static::getSubjectOptionsByIds([$currentSubjectId]);
+        }
+
+        return $options;
+    }
+
+    /** @return Collection<int, int>|null */
+    protected static function getSelectedClassIds(mixed $livewire = null): ?Collection
+    {
+        if (! is_object($livewire) || ! property_exists($livewire, 'class_id')) {
+            return null;
+        }
+
+        $classId = $livewire->class_id;
+
+        return filled($classId) ? collect([(int) $classId]) : null;
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return array<int|string, string>
+     */
+    protected static function getSubjectOptionsByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Subject::whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->toArray();
     }
 
     public static function updateFinalScore(Get $get, Set $set): void
