@@ -77,7 +77,8 @@ class ManageClassSubjects extends Page implements HasTable
                         TextInput::make('code')
                             ->label('Kode')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->unique(table: 'subjects', column: 'code', ignoreRecord: true),
                         TextInput::make('name')
                             ->label('Nama Mata Pelajaran')
                             ->required()
@@ -117,7 +118,8 @@ class ManageClassSubjects extends Page implements HasTable
                         TextInput::make('code')
                             ->label('Kode')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->unique(table: 'subjects', column: 'code', ignoreRecord: true),
                         TextInput::make('name')
                             ->label('Nama Mata Pelajaran')
                             ->required()

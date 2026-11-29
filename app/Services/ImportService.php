@@ -716,18 +716,28 @@ class ImportService
                 }
             }
 
-            $subject = Subject::where('code', $row['code'])->first();
+            $classId = $row['class_id'] ?? null;
 
-            if (! $subject && ! empty($row['class_id']) && ! empty($row['name'])) {
-                $subject = Subject::where('class_id', $row['class_id'])
-                    ->where('name', $row['name'])
+            $subject = Subject::where('class_id', $classId)
+                ->where('name', $row['name'])
+                ->first();
+
+            if (! $subject) {
+                $subject = Subject::where('class_id', $classId)
+                    ->where('code', $row['code'])
                     ->first();
+            }
+
+            if (! $subject && Subject::where('code', $row['code'])->exists()) {
+                $errors[] = ['row' => $index + 1, 'errors' => ['code' => ["Kode '{$row['code']}' sudah digunakan kelas lain."]]];
+                $skipped++;
+
+                continue;
             }
 
             if ($subject) {
                 $subject->update([
                     'name' => $row['name'],
-                    'class_id' => $row['class_id'] ?? $subject->class_id,
                     'subject_group_id' => $subjectGroupId ?? $subject->subject_group_id,
                     'description' => $row['description'] ?? $subject->description,
                     'is_active' => $row['is_active'] ?? $subject->is_active,
@@ -737,7 +747,7 @@ class ImportService
                 Subject::create([
                     'code' => $row['code'],
                     'name' => $row['name'],
-                    'class_id' => $row['class_id'] ?? null,
+                    'class_id' => $classId,
                     'subject_group_id' => $subjectGroupId,
                     'description' => $row['description'] ?? '',
                     'is_active' => $row['is_active'] ?? true,

@@ -154,11 +154,8 @@ class ImportSubject extends Page implements HasTable
 
         $classId = $this->selectedClassId;
         $className = Classes::find($classId)?->name ?? '';
-        $classNum = '';
-        preg_match('/(\d+)/', $className, $matches);
-        $classNum = $matches[1] ?? '';
 
-        $usedCodes = Subject::where('class_id', $classId)->pluck('code')->toArray();
+        $usedCodes = Subject::pluck('code')->toArray();
 
         $mapped = [];
         foreach ($records as $row) {
@@ -172,15 +169,7 @@ class ImportSubject extends Page implements HasTable
             if ($existing) {
                 $code = $existing->code;
             } else {
-                $prefix = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $name), 0, 3));
-                $baseCode = $prefix.($classNum ? '-'.$classNum : '');
-
-                $code = $baseCode;
-                $counter = 1;
-                while (in_array($code, $usedCodes)) {
-                    $code = $baseCode.'_'.$counter;
-                    $counter++;
-                }
+                $code = $this->generateSubjectCode($name, $classId, $className, $usedCodes);
                 $usedCodes[] = $code;
             }
 
@@ -222,6 +211,23 @@ class ImportSubject extends Page implements HasTable
 
         session()->forget(['import_subject_data', 'import_subject_headers']);
         $this->step = 3;
+    }
+
+    /** @param array<int, string> $usedCodes */
+    protected function generateSubjectCode(string $name, int $classId, string $className, array $usedCodes): string
+    {
+        $prefix = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $name) ?? '', 0, 3)) ?: 'MAP';
+        $classSuffix = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '', str_replace('Kelas', '', $className)) ?? '') ?: (string) $classId;
+        $baseCode = $prefix.'-'.$classSuffix;
+
+        $code = $baseCode;
+        $counter = 1;
+        while (in_array($code, $usedCodes, true)) {
+            $code = $baseCode.'_'.$counter;
+            $counter++;
+        }
+
+        return $code;
     }
 
     public function resetImport(): void
