@@ -75,23 +75,6 @@
     --color-warning-950: var(--warning-950);
 }
 
-.fi-topbar {
-    justify-content: center;
-}
-
-.fi-topbar-start {
-    margin-right: 0;
-}
-
-.fi-topbar-end {
-    position: absolute;
-    right: 1rem;
-}
-
-.fi-topbar-start .fi-logo {
-    text-align: center;
-}
-
 /* === TAMBAHKAN INI AGAR MODE GELAPNYA ELEGAN & TIDAK HITAM PEKAT === */
 .dark .fi-main {
     background-color: #0f172a !important;

@@ -76,7 +76,7 @@
                         ])>
                         <x-filament::input.checkbox class="sortable-ignore shrink-0" wire:model.live="selectedRegistered"
                             value="{{ $item->id }}" />
-                        <x-filament::icon icon="heroicon-o-grip-vertical"
+                        <x-filament::icon icon="heroicon-o-bars-3"
                             class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
@@ -169,7 +169,7 @@
                         class="flex items-center gap-3 rounded-lg bg-white p-3 ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
                         <x-filament::input.checkbox class="sortable-ignore shrink-0" wire:model.live="selectedAvailable"
                             value="{{ $learner->id }}" />
-                        <x-filament::icon icon="heroicon-o-grip-vertical"
+                        <x-filament::icon icon="heroicon-o-bars-3"
                             class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ $learner->name }}</p>
