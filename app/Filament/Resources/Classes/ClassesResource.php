@@ -126,15 +126,19 @@ class ClassesResource extends Resource
             ->columns([
                 TextColumn::make('program.name')
                     ->label('Program')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('phase.name')
                     ->label('Fase')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('name')
                     ->label('Kelas')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('status')
                     ->label('Status')
+                    ->sortable()
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'aktif' => 'success',
