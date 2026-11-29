@@ -29,7 +29,7 @@ class PermissionSeeder extends Seeder
             'homeroom-note.view', 'homeroom-note.create', 'homeroom-note.edit', 'homeroom-note.delete',
             'promotion-mapping.view', 'promotion-mapping.create', 'promotion-mapping.edit', 'promotion-mapping.delete',
             'promotion.process', 'promotion.view',
-            'report.view',
+            'report.view', 'learner-report.view',
             'import.tutor', 'import.learner', 'import.grade', 'import.attendance', 'import.homeroom-note', 'import.extracurricular', 'import.subject',
             'export.grade',
             'audit-log.view', 'backup.create', 'backup.restore', 'backup.view',
@@ -55,6 +55,7 @@ class PermissionSeeder extends Seeder
             'import.tutor', 'import.learner', 'import.grade', 'import.attendance', 'import.homeroom-note', 'import.extracurricular', 'import.subject',
             'export.grade',
             'promotion.view',
+            'learner-report.view',
         ]);
     }
 }

@@ -111,6 +111,13 @@ class QuickActionsWidget extends Widget
                 'url' => route('filament.admin.resources.homeroom-notes.index'),
                 'color' => 'info',
             ],
+            [
+                'label' => 'Cetak Rapor',
+                'description' => 'Unduh rapor warga belajar',
+                'icon' => 'heroicon-o-printer',
+                'url' => route('filament.admin.pages.cetak-rapot'),
+                'color' => 'warning',
+            ],
         ];
     }
 }

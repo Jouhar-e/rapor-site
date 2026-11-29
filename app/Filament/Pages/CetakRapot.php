@@ -55,7 +55,7 @@ class CetakRapot extends Page implements HasTable
     {
         $user = auth()->user();
 
-        return $user->can('report.view');
+        return $user->can('report.view') || $user->can('learner-report.view');
     }
 
     public ?array $filters = [];
