@@ -89,6 +89,19 @@ class GradeService
             ->where('status', 'draft')
             ->update(['status' => 'published']);
 
+        if ($count > 0) {
+            app(AuditService::class)->log(
+                action: 'publish',
+                modelType: Grade::class,
+                newValues: [
+                    'count' => $count,
+                    'class_id' => $classId,
+                    'academic_year_id' => $academicYearId,
+                    'semester_id' => $semesterId,
+                ],
+            );
+        }
+
         $homeroomTeachers = HomeroomTeacher::where('class_id', $classId)
             ->where('academic_year_id', $academicYearId)
             ->with('user')

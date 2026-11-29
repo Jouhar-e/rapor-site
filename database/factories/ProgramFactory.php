@@ -18,8 +18,8 @@ class ProgramFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => fake()->unique()->randomElement(['PA', 'PB', 'PC']),
-            'name' => fake()->unique()->randomElement(['Paket A', 'Paket B', 'Paket C']),
+            'code' => fake()->unique()->bothify('PA-#####'),
+            'name' => 'Paket '.fake()->randomElement(['A', 'B', 'C']).' '.fake()->unique()->numerify('#####'),
             'description' => fake()->sentence(),
             'is_active' => fake()->boolean(80),
         ];

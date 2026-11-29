@@ -1,12 +1,17 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return;
+        }
+
         // Programs → children: CASCADE → RESTRICT
         Schema::table('classes', function ($table) {
             $table->dropForeign('classes_program_id_foreign');
@@ -142,6 +147,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return;
+        }
+
         // Classes → program: revert RESTRICT → CASCADE
         Schema::table('classes', function ($table) {
             $table->dropForeign('classes_program_id_foreign');

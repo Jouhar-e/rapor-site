@@ -1,6 +1,6 @@
 # PKBM Academic Information System (Rapor Site)
 
-Laravel 13 + Filament 5 admin panel untuk program PKBM (Paket A/B/C). 21 Resource, 14 standalone Page, 10 Service.
+Laravel 13 + Filament 5 admin panel untuk program PKBM (Paket A/B/C). 20 Resource, 23 Page, 10 Service.
 
 ## Stack
 
@@ -38,23 +38,27 @@ Laravel 13 + Filament 5 admin panel untuk program PKBM (Paket A/B/C). 21 Resourc
 - **`.env`** — APP_KEY sudah set, DB MySQL, session/queue/cache pakai `database` driver.
 - **`resources/css/app.css`** — Tailwind v4 (`@import 'tailwindcss'`), BUKAN v3 (`@tailwind`).
 - **Routes**: `routes/web.php` cuma 4 route template-download. Selebihnya di-handle Filament.
-- **`$shouldRegisterNavigation = false`** — semua `ImportXxx` dan `ExportGrade` disembunyikan dari sidebar, diakses via URL/tombol dari resource.
+- **`$shouldRegisterNavigation = false`** — `ClassLearnerResource`, `HomeroomTeacherResource`, semua `ImportXxx`, `ExportGrade`, dan `RestoreBackup` disembunyikan dari sidebar; diakses via tombol/action dari resource, halaman Kelas, atau URL langsung.
 
 ## Dependencies Penting
 
 - **`spatie/browsershot`** (composer) + **puppeteer** (npm) — untuk generate PDF rapor.
 - Chrome browser di-download via `npx puppeteer browsers install chrome@stable` ke `~/.cache/puppeteer/chrome/`.
-- Path Chrome dideteksi otomatis di `ReportCardService::__construct()` dengan scan direktori cache.
+- Path Chrome dideteksi otomatis di `ReportCardService::__construct()` dengan scan direktori cache. Path Node dibaca dari `NODE_BINARY_PATH` di `.env` (default Windows: `C:\Program Files\nodejs\node.exe`).
 
 ## Arsitektur
 
 - **Filament Panel**: `app/Providers/Filament/AdminPanelProvider.php` — nav group (`Akademik`, `Master Data`, `Laporan`, `Sistem`), warna Biru (Blue), font Instrument Sans, sidebar collapsible.
 - **Resource** di `app/Filament/Resources/` — masing-masing punya table, form, dan 1+ page.
 - **Tipe Page**:
-  - `ManageXxx` — CRUD langsung dari Resource.
+  - `ManageXxx` — CRUD langsung dari Resource, termasuk halaman pivot (`ManageGradePivot`, `ManageAttendancePivot`, dll.) dan `ManageGrades` (tab Input + Pivot).
+  - `ManageClassHomeroomTeachers`, `ManageClassLearners`, `ManageClassSubjects` — halaman kelola rombel di bawah `ClassesResource`, dibuka dari action Group **Kelola** pada baris Kelas.
   - `ImportXxx` — upload XLSX + preview + import massal. XLSX-only. Tidak muncul di sidebar.
   - `ExportGrade` — export nilai per subject ke XLSX. Tidak muncul di sidebar.
-  - `ReportXxx` / `CetakRapot` — form filter + export, hanya admin.
+  - `ReportXxx` — form filter + export XLSX, admin-only lewat `report.view`.
+  - `CetakRapot` — filter + cetak PDF satuan/massal lewat `report.view`; tutor yang diberi akses tetap dibatasi pada kelas wali kelasnya.
+  - `RestoreBackup` — upload + pratinjau + restore `.sql`, tidak muncul di sidebar.
+  - `ExploreClasses` — ringkasan *tree view* seluruh kelas untuk admin, dengan tombol **Kelola** ke halaman Kelas.
   - `Login` — custom login page dengan error message detail (akun tidak ditemukan / password salah / tidak punya akses).
   - `PromotionWizard` — wizard multi-step untuk kenaikan kelas.
 - **Services** di `app/Services/`:
@@ -65,38 +69,40 @@ Laravel 13 + Filament 5 admin panel untuk program PKBM (Paket A/B/C). 21 Resourc
   - `DashboardService.php` — statistik/chart
   - `BackupService.php`, `AuditService.php`, `NotificationService.php` — utilitas
 - **Model** di `app/Models/` — Eloquent model, relasi, scope, accessor.
-- **Permissions**: Spatie Laravel Permission, role `admin` (semua) dan `tutor` (terbatas: CRUD grade/attendance/extracurricular/homeroom-note + import). Laporan hanya admin.
+- **Permissions**: Spatie Laravel Permission, role `admin` (semua permission dari `PermissionSeeder`) dan `tutor` (terbatas: CRUD grade/attendance/extracurricular/homeroom-note + import + export + `promotion.view`). Nama permission sudah selaras dengan seeder: `placement.*`, `phase.*`, `subject-group.*`, `school-profile.*`, `grading-setting.*`. Laporan dan cetak rapor memakai `report.view` (default: admin).
 
 ## Grup Navigasi (urutan sidebar)
 
 ### Akademik
-sort=0: HomeroomNotes → ClassLearners → Grades → PromotionMappings → Attendances → LearnerExtracurriculars → HomeroomTeachers, lalu Page: PromotionWizard (sort=8), CetakRapot (sort=99)
+HomeroomTeachers (1) dan ClassLearners (2) **tersembunyi**; yang tampil: Grades (3) → Attendances (4) → LearnerExtracurriculars (5) → HomeroomNotes (6), lalu Page: PromotionWizard (8), CetakRapot (99).
 
 ### Master Data
-Programs (sort=1) → AcademicYears (2) → Semesters (3) → Tutors (4) → Learners (5) → Classes (6) → Subjects (7) → SubjectGroups (8) → Extracurriculars (8) → Phases
+Programs (1) → AcademicYears (2) → Semesters (3) → Tutors (4) → Learners (5) → Classes (6) → Subjects (7) → SubjectGroups (8) → Extracurriculars (8) → Phases (9) → ExploreClasses (99).
 
 ### Laporan
-ReportTutors (sort=1) → ReportLearners (2) → ReportGrades (3) → ReportAttendances (4) → ReportExtracurriculars (5) → ReportPromotions (6)
+ReportTutors (1) → ReportLearners (2) → ReportGrades (3) → ReportAttendances (4) → ReportExtracurriculars (5) → ReportPromotions (6).
 
 ### Sistem
-Users (sort=0) → AuditLogs (1) → BackupHistories (2) → GradePredicates (3) → ManageSchoolProfile (4) → ManageGradingSettings (5)
+Users (0) → AuditLogs (1) → BackupHistories (2) → GradePredicates (3) → ManageSchoolProfile (4) → ManageGradingSettings (5). `RestoreBackup` tersembunyi, dibuka dari tombol pada Riwayat Backup.
+
+> Tidak ada menu `PromotionMappings`; pemetaan kenaikan kelas dikelola di `PromotionWizard`, riwayatnya tampil di `ReportPromotions`.
 
 ## Gotcha Kritis
 
 ### Filter + refresh table — dua pola berbeda
 
-**Pola 1** (`statePath('filters')` — ReportTutors, ReportLearners, CetakRapot, ManageGradePivot):
+**Pola 1** (`statePath('filters')` — semua `ReportXxx` dan `CetakRapot`):
 ```php
 Select::make('semester_id')
     ->reactive()
     ->afterStateUpdated(fn () => $this->resetTable()),
 ```
-Ditambah fallback Livewire hook:
+Form di-bind dengan `->statePath('filters')` dan ditambah fallback Livewire hook:
 ```php
 public function updated($propertyName): void { $this->resetTable(); }
 ```
 
-**Pola 2** (component-bound state — ReportGrades, ReportAttendances, ReportExtracurriculars):
+**Pola 2** (component-bound state — halaman pivot & `ManageGrades`, `LearnerProfile`, `ManageClassLearners`, `ExploreClasses`):
 ```php
 public ?int $semester_id = null;
 // ...
@@ -114,19 +120,26 @@ Di Filter Scout / SelectFilter, `$state = ['value' => null]` bukan null — paka
 
 - Chrome path dideteksi otomatis di `ReportCardService::__construct()` dengan scan `~/.cache/puppeteer/chrome/`.
 - WAJIB tambahkan `--no-sandbox` dan `--disable-gpu` via `addChromiumArguments()`.
-- `setNodeBinary('C:\Program Files\nodejs\node.exe')` diperlukan di Windows.
+- `setNodeBinary(env('NODE_BINARY_PATH', 'C:\Program Files\nodejs\node.exe'))` — override lewat `.env` untuk OS/server lain.
 - Kalau error `Could not find Chrome`, jalankan `npx puppeteer browsers install chrome@stable`.
+- Jika `SchoolProfile` kosong, `ReportCardService` melempar `RuntimeException`; `CetakRapot` menampilkannya sebagai notifikasi warning, bukan membuat data dummy.
 
 ### Import/Export: XLSX saja
 
 Semua import pakai **PhpSpreadsheet `IOFactory`** untuk parse `.xlsx`. Export pakai `ExcelService::exportReport()`. CSV tidak didukung.
 
-### Model Learner tidak punya `semester_id` / `academic_year_id`
+### Filter siswa: `classLearners.academic_year_id`, BUKAN `semester_id`
 
-Tabel `learners` tidak punya kolom semester. Filter berdasarkan semester/tahun ajaran via `classLearners`:
+`learners` tidak punya `semester_id`/`academic_year_id`, dan `class_learners` juga sudah tidak punya `semester_id`. Satu siswa hanya boleh punya satu penempatan kelas per tahun ajaran (unique `(academic_year_id, learner_id)`); komposisi rombel berlaku untuk Ganjil maupun Genap. Filter siswa:
 ```php
-->whereHas('classLearners', fn (Builder $q) => $q->where('semester_id', $v))
+->whereHas('classLearners', fn (Builder $q) => $q->where('academic_year_id', $v))
 ```
+`semester_id` hanya dipakai pada tabel transaksi (`grades`, `attendances`, `learner_extracurriculars`, `homeroom_notes`).
+
+### Audit & Restore
+
+- `AuditLogObserver` adalah satu-satunya pencatat CRUD model (termasuk `publish`/`lock` dari perubahan `Grade::$status`). `AuditService` dipakai hanya untuk aksi non-CRUD: login/logout, import/export, publish massal, promosi, dan backup. `AuditLogMiddleware` sudah dihapus.
+- `BackupService::restore()` wajib membuat snapshot pengaman lewat `backupDatabase()` sebelum menimpa database, menolak file SQL kosong/korup, dan kompatibel dengan SQLite maupun MySQL. `SET FOREIGN_KEY_CHECKS` hanya dipakai untuk MySQL.
 
 ### Policy auto-discovery
 

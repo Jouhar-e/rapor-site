@@ -1,6 +1,6 @@
 # PKBM Academic Information System (Rapor Site)
 
-Laravel 13 + Filament 5 admin panel for PKBM (Paket A/B/C equivalency programs). **Not a greenfield project** — the admin panel is fully built with 20+ Resources, 15+ Pages, 8+ Widgets, and custom Dashboard.
+Laravel 13 + Filament 5 admin panel for PKBM (Paket A/B/C equivalency programs). **Not a greenfield project** — the admin panel is fully built with 20 Resources, 23 Pages, 12 Widgets, and a custom Dashboard.
 
 ## Stack
 
@@ -35,22 +35,23 @@ Laravel 13 + Filament 5 admin panel for PKBM (Paket A/B/C equivalency programs).
 - **`phpunit.xml`** — testing uses SQLite in-memory with `RefreshDatabase`
 - **`vite.config.js`** — Tailwind v4 plugin + Bunny Fonts (Instrument Sans)
 - **`resources/css/app.css`** — Tailwind v4 `@import 'tailwindcss'` syntax (NOT v3 `@tailwind` directives)
-- **Routes**: `routes/web.php` (minimal), `routes/console.php` (only `inspire`)
+- **Routes**: `routes/web.php` (minimal), `routes/console.php` (`inspire` and `backup:run`)
 - **Filament Panel**: `app/Providers/Filament/AdminPanelProvider.php` — custom nav groups, colors, font, sidebar width
 - **Dashboard**: `app/Filament/Pages/Dashboard.php` — 12-col grid (`xl:12`), role-based widgets, filter form
 - **Widgets**: `app/Filament/Widgets/` — WelcomeWidget, AdminStatsCardsWidget, ProgressNilaiWidget, ProgressAbsensiWidget, GradeDistributionChart, AdminCharts, RecentActivityWidget, QuickActionsWidget, TutorStatsOverview
-- **Resources**: 20+ Filament Resources under `app/Filament/Resources/` grouped by nav group
-- **Pages**: 15+ custom Pages under `app/Filament/Pages/` (Reports, Imports, Management)
+- **Resources**: 20 Filament Resources under `app/Filament/Resources/`; `ClassLearnerResource` and `HomeroomTeacherResource` are hidden and managed from `ClassesResource`
+- **Pages**: 23 custom Pages under `app/Filament/Pages/` (Reports, Imports, Management)
 - **Models**: Under `app/Models/` with relationships, scopes, accessors
 - **Services**: `app/Services/DashboardService.php` — stats, charts, progress logic
 
 ## Navigation Groups (sidebar order)
 
-1. **AKADEMIK** — Learners, Classes, Programs, Tutors, Subjects, AcademicYears, Semesters, Phases, SubjectGroups, Extracurriculars, ClassLearners, HomeroomTeachers, HomeroomNotes, LearnerExtracurriculars, PromotionMappings, PromotionWizard
-2. **PENILAIAN** — Grades, GradePredicates
-3. **ABSENSI** — Attendances
-4. **LAPORAN** — ReportGrades, ReportLearners, ReportAttendances, ReportPromotions, ReportExtracurriculars, ReportTutors
-5. **PENGATURAN** — Users, BackupHistories, AuditLogs, ManageSchoolProfile, ManageGradingSettings
+1. **AKADEMIK** — Grades, Attendances, LearnerExtracurriculars, HomeroomNotes, PromotionWizard, CetakRapot
+2. **MASTER DATA** — Programs, AcademicYears, Semesters, Tutors, Learners, Classes, Subjects, SubjectGroups, Extracurriculars, Phases, ExploreClasses
+3. **LAPORAN** — ReportTutors, ReportLearners, ReportGrades, ReportAttendances, ReportExtracurriculars, ReportPromotions
+4. **SISTEM** — Users, AuditLogs, BackupHistories, GradePredicates, ManageSchoolProfile, ManageGradingSettings
+
+Hidden from sidebar: `ClassLearnerResource`, `HomeroomTeacherResource`, all `Import*` pages, `ExportGrade`, and `RestoreBackup`. There is no `PromotionMappings` menu; mappings live in `PromotionWizard`.
 
 ## App-Specific Notes
 
