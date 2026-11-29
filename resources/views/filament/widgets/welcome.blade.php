@@ -48,5 +48,18 @@
                 </span>
             </x-filament::badge>
         </div>
+
+        @if (! empty($homeroomClasses))
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    Kelas yang diampu:
+                </span>
+                @foreach ($homeroomClasses as $className)
+                    <x-filament::badge icon="heroicon-o-building-library" color="warning">
+                        {{ $className }}
+                    </x-filament::badge>
+                @endforeach
+            </div>
+        @endif
     </x-filament::section>
 </x-filament-widgets::widget>

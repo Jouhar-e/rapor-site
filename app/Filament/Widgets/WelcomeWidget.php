@@ -33,6 +33,20 @@ class WelcomeWidget extends Widget
             ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
             : null;
 
+        $user = Filament::auth()->user();
+
+        $homeroomClasses = [];
+        if ($user?->hasRole('tutor')) {
+            $homeroomClasses = $user->homeroomTeachers()
+                ->with('classes:id,name')
+                ->get()
+                ->pluck('classes.name')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
+
         $schoolProfile = SchoolProfile::first();
         $logoBase64 = null;
 
@@ -58,7 +72,8 @@ class WelcomeWidget extends Widget
         }
 
         return [
-            'user' => Filament::auth()->user(),
+            'user' => $user,
+            'homeroomClasses' => $homeroomClasses,
             'school' => $schoolProfile,
             'logoBase64' => $logoBase64,
             'greeting' => $this->getGreeting($now->hour),
