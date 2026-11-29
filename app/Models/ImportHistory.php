@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'type', 'file_name', 'total_rows', 'imported',
+    'type', 'file_name', 'mode', 'total_rows', 'imported',
     'updated', 'skipped', 'errors', 'created_by',
 ])]
 class ImportHistory extends Model

@@ -2,10 +2,10 @@
     @if ($step === 1)
         <x-filament::section>
             <x-slot name="heading">
-                Upload File CSV
+                Upload File XLSX
             </x-slot>
             <x-slot name="description">
-                Kolom: program_id, nis, nisn, name, gender, birth_place, birth_date, address, status
+                Kolom wajib: nis, nisn, name, gender, birth_place, birth_date, address, status, religion, child_order, phone, admission_date, admission_class, admission_status, data orang tua/wali, dan report_number. Default: siswa yang sudah ada dilewati.
             </x-slot>
 
             <form wire:submit="preview">
@@ -52,7 +52,7 @@
                 Import Selesai
             </x-slot>
             <x-slot name="description">
-                {{ $importResult['imported'] }} baris baru, {{ $importResult['updated'] }} diperbarui, {{ $importResult['skipped'] }} dilewati{{ $hasErrors ? ', ' . count($importResult['errors']) . ' error' : '' }}.
+                {{ $importResult['imported'] }} baris baru, {{ $importResult['updated'] }} diperbarui, {{ $importResult['skipped'] }} dilewati{{ $hasErrors ? ', ' . count($importResult['errors']) . ' error' : '' }}. Mode: {{ $importResult['mode'] === \App\Services\ImportService::MODE_UPDATE ? 'Perbarui' : 'Lewati' }}.
             </x-slot>
         </x-filament::callout>
 

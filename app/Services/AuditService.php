@@ -71,8 +71,14 @@ class AuditService
         return $this->log('logout');
     }
 
-    public function logImport(string $type, int $imported, int $updated, int $skipped, ?array $errors = null): AuditLog
-    {
+    public function logImport(
+        string $type,
+        int $imported,
+        int $updated,
+        int $skipped,
+        ?array $errors = null,
+        ?string $mode = null,
+    ): AuditLog {
         return $this->log(
             action: 'import',
             newValues: [
@@ -81,6 +87,7 @@ class AuditService
                 'updated' => $updated,
                 'skipped' => $skipped,
                 'has_errors' => ! empty($errors),
+                'mode' => $mode,
             ],
         );
     }

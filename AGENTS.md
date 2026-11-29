@@ -128,6 +128,10 @@ Di Filter Scout / SelectFilter, `$state = ['value' => null]` bukan null — paka
 
 Semua import pakai **PhpSpreadsheet `IOFactory`** untuk parse `.xlsx`. Export pakai `ExcelService::exportReport()`. CSV tidak didukung.
 
+**Import Peserta Didik** punya mode di `ImportService`: `MODE_SKIP` (default — siswa yang cocok berdasarkan NIS/NISN dilewati, tidak ditimpa) dan `MODE_UPDATE` (timpa semua field yang dipetakan). Mode disimpan di `import_histories.mode` dan ikut dicatat di audit log.
+
+**Nomor rapor** diambil langsung dari `learners.report_number` di `ReportCardService`, bukan dihitung dari urutan alfabet rombel. `report_number` ikut diimpor dari XLSX.
+
 ### Filter siswa: `classLearners.academic_year_id`, BUKAN `semester_id`
 
 `learners` tidak punya `semester_id`/`academic_year_id`, dan `class_learners` juga sudah tidak punya `semester_id`. Satu siswa hanya boleh punya satu penempatan kelas per tahun ajaran (unique `(academic_year_id, learner_id)`); komposisi rombel berlaku untuk Ganjil maupun Genap. Filter siswa:

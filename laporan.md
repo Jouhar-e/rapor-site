@@ -23,13 +23,13 @@ Fitur inti sistem mencakup: pengelolaan master data akademik, penempatan warga b
 | Widget | 12 |
 | Service (+ 1 DTO) | 10 + 1 |
 | Model Eloquent (+ 1 trait) | 25 + 1 |
-| Migration | 45 |
+| Migration | 46 |
 | Factory | 23 |
 | Seeder | 5 |
 | Policy terdaftar | 19 |
 | View Blade | 45 |
 | Route web (`routes/web.php`) | 5 (1 redirect + 4 template XLSX) |
-| Test case | 5 (Pest 4, SQLite `:memory:`) |
+| Test case | 8 (Pest 4, SQLite `:memory:`) |
 
 > `AGENTS.md` sudah diselaraskan: **20 Resource** dan **23 Page**. Tidak ada `PromotionMappingResource`; entitas promosi dikelola lewat `PromotionWizard` dan `ReportPromotions`.
 
@@ -45,7 +45,7 @@ Berdasarkan PRD, sistem dibangun untuk:
 - Menghasilkan laporan dan rapor dalam format PDF sesuai contoh rapor PKBM.
 - Menyediakan audit trail, notifikasi, backup, dan restore untuk kebutuhan administrasi sistem.
 
-Modul rapor awalnya ditunda dalam PRD final, lalu diimplementasikan pada 16 Juli 2026 melalui `CetakRapot` + Browsershot. Beberapa item PRD tidak dipertahankan: tabel `competency_templates` dihapus (18 Juli 2026) dan `learner_reports` tidak dibuat, sehingga nomor rapor dihasilkan otomatis saat cetak.
+Modul rapor awalnya ditunda dalam PRD final, lalu diimplementasikan pada 16 Juli 2026 melalui `CetakRapot` + Browsershot. Beberapa item PRD tidak dipertahankan: tabel `competency_templates` dihapus (18 Juli 2026) dan `learner_reports` tidak dibuat. Nomor rapor kini diambil langsung dari kolom `learners.report_number` (diisi manual atau lewat import), bukan dihitung dari urutan rombel saat cetak.
 
 ---
 
@@ -62,7 +62,8 @@ Modul rapor awalnya ditunda dalam PRD final, lalu diimplementasikan pada 16 Juli
 | 24 Jul 2026 | `a78e9f0`, `57e4489`, `9c6920a`, `943eeb3`, `b5238b4`, `ea5df91`, `2d884df`, `232caa5` | Halaman **Restore Backup** ditambahkan; alur backup/restore dan filter laporan diperbaiki; wizard kelas disederhanakan; edit mata pelajaran lewat modal; collapsible Alpine di Class Explorer; namespace `Section`/`Grid` diperbaiki; alias query fallback presensi; `PromotionWizard` dan `ExploreClasses` disembunyikan dari tutor; ikon Blade `x-filament::icon` menggantikan `x-heroicon-o-*`. |
 | 25 Jul 2026 | `45b8bba` | Kartu statistik admin memakai data tren dinamis (hitung record baru bulan berjalan). |
 | 9 Agu 2026 | `3d679ad` | **Dukungan dark mode penuh** + migrasi inline style pada 9 widget dashboard. |
-| 29 Nov 2026 | `f679e3c`, `9530e95`, `e7d25d7`, `5e3367a`, Fase 4 | Laporan fitur dibuat; **Fase 1** mengunci satu penempatan kelas per tahun ajaran dan menghapus `semester_id` dari `class_learners`; **Fase 2** menyatukan wali kelas/siswa/mapel di menu Kelas; **Fase 3** mengamankan cetak rapor, restore backup, audit, dan permission; **Fase 4** menyinkronkan dokumentasi, menambah 5 feature test, dan push ke `origin/main`. |
+| 29 Nov 2026 | `f679e3c`, `9530e95`, `e7d25d7`, `5e3367a`, Fase 4 | Laporan fitur dibuat; **Fase 1** mengunci satu penempatan kelas per tahun ajaran dan menghapus `semester_id` dari `class_learners`; **Fase 2** menyatukan wali kelas/siswa/mapel di menu Kelas; **Fase 3** mengamankan cetak rapor, restore backup, audit, dan permission; **Fase 4** menyinkronkan dokumentasi, menambah feature test, dan push ke `origin/main`. |
+| 29 Nov 2026 | Perubahan lanjutan | Import Peserta Didik mendapat mode **`skip` sebagai default** (opsi `update` untuk menimpa); nomor rapor diambil dari `learners.report_number`, bukan urutan rombel. |
 
 ---
 
@@ -158,7 +159,8 @@ Yang **disembunyikan dari sidebar** (`$shouldRegisterNavigation = false`): `Clas
 
 - **7 halaman import** (Tutor, Peserta Didik, Nilai, Presensi, Catatan Wali Kelas, Ekstrakurikuler, Mata Pelajaran), seluruhnya XLSX-only dan tersembunyi dari navigasi.
 - Alur umum: pilih tahun ajaran/semester/konteks → upload `.xlsx` (`IOFactory::load`) → validasi header & preview 10 baris (`ImportPreviewTableWidget`) → eksekusi `ImportService` → simpan statistik & error ke `ImportHistory` → notifikasi admin → satu entri audit `import` dari `AuditService` (CRUD model saat import dimatikan agar tidak dobel).
-- Strategi import: data sama → lewati, berubah → perbarui, baru → insert; laporan hasil mencakup `imported`, `updated`, `skipped`, `errors` (DTO `ImportResult`).
+- Strategi umum: data sama → lewati, berubah → perbarui, baru → insert; laporan hasil mencakup `imported`, `updated`, `skipped`, `errors` (DTO `ImportResult`).
+- **Import Peserta Didik** memiliki mode: `skip` (default — siswa yang sudah ada berdasarkan NIS/NISN **tidak ditimpa**, dihitung `skipped`) atau `update` (timpa semua field yang dipetakan). Mode dicatat di `import_histories.mode` dan audit log. `only_new` tidak dipakai karena efeknya identik dengan `skip` untuk entitas siswa.
 - `ExcelService` menyediakan 7 template unduhan dan ekspor: nilai satuan, pivot nilai, pivot presensi, pivot catatan, pivot ekstrakurikuler, serta helper generik `exportReport()` untuk keenam halaman laporan.
 - `ExportGrade` (akses `export.grade`) mengekspor nilai berdasarkan tahun ajaran, semester, kelas, dan mapel.
 
@@ -178,7 +180,7 @@ Keenam halaman laporan memakai filter `statePath('filters')` dengan fallback `up
 ### 6.7 Cetak Rapor PDF
 
 - Halaman `CetakRapot`: filter tahun ajaran, semester, kelas, bagian yang dicetak (`cover`, `identitas`, `biodata`, `nilai`), dan tanggal cetak; akses `report.view` (default: admin). Tutor yang diberi `report.view` tetap dibatasi pada kelas wali kelasnya.
-- `ReportCardService`: merangkai data sekolah, tahun ajaran, semester, peserta didik, kelas, fase, program, wali kelas, nilai per kelompok mapel, presensi, ekstrakurikuler, catatan wali kelas, nomor rapor urut, dan tanggal cetak.
+- `ReportCardService`: merangkai data sekolah, tahun ajaran, semester, peserta didik, kelas, fase, program, wali kelas, nilai per kelompok mapel, presensi, ekstrakurikuler, catatan wali kelas, nomor rapor dari `learners.report_number`, dan tanggal cetak.
 - Rendering memakai **Spatie Browsershot**: kertas A4 portrait, margin 15/15/15/20 mm, background tampil, `waitUntilNetworkIdle()`, `--no-sandbox`, `--disable-gpu`. Path Node dibaca dari `NODE_BINARY_PATH` (default `C:\Program Files\nodejs\node.exe`, bisa di-override di `.env`). Chrome dideteksi otomatis dari `~/.cache/puppeteer/chrome/`. Jika `SchoolProfile` kosong, pengguna mendapat notifikasi warning, bukan data dummy dari factory.
 - Template Blade: `master` (layout + CSS print), `cover`, `identitas`, `biodata`, `nilai` (~703 baris: tabel nilai per kelompok, capaian kompetensi, presensi, ekstrakurikuler, catatan, tanda tangan orang tua/kepala PKBM/wali kelas).
 - `generatePdf()` untuk satu peserta dan `generateZip()` (`Rapor_Batch.zip`) untuk cetak massal.
@@ -265,14 +267,16 @@ Pembatasan baris data tutor memakai pola `HomeroomTeacher::where('user_id', Auth
 | `CreateAction` pada log audit | Selesai: dihapus. |
 | Permission policy vs seeder tidak cocok | Selesai: `placement.*`, `phase.*`, `subject-group.*`, `school-profile.*`, `grading-setting.*`; permission usang dibersihkan. |
 | `GradePredicateSeeder` tidak idempotent | Selesai: `updateOrCreate()`. |
-| Dokumentasi usang & tanpa test | Selesai: `AGENTS.md` sinkron, `laporan.md` diperbarui, 5 feature test hijau. |
+| Dokumentasi usang & tanpa test | Selesai: `AGENTS.md` sinkron, `laporan.md` diperbarui, feature test hijau. |
+| Import siswa selalu menimpa data lama | Selesai: mode `skip` sebagai default; mode `update` tersedia bila ingin menimpa. |
+| Nomor rapor dihitung dari urutan rombel | Selesai: diambil dari `learners.report_number`. |
 | Commit belum ter-push | Selesai: seluruh commit dikirim ke `origin/main`. |
 
 Utang teknis yang masih terbuka:
 
 1. `config/backup.php` belum ada; `BackupService` masih memakai fallback disk `local`.
 2. Restore belum memiliki mode *dry-run*; konfirmasi eksplisit sudah ada pada action Filament.
-3. Cakupan test baru mencakup 5 skenario kritis; import/export, PDF, dan policy belum punya test khusus.
+3. Cakupan test mencakup alur rombel/promosi, nilai/backup, dan mode import siswa; export, PDF, dan policy belum punya test khusus.
 4. Cetak PDF tetap memerlukan Chromium yang terpasang via Puppeteer di lingkungan produksi.
 5. Dokumen PRD historis masih menyebut `competency_templates` dan `learner_reports` sebagai catatan evolusi; tidak ada tabel/kode aktif yang memakainya.
 

@@ -199,15 +199,7 @@ class ReportCardService
             ->where('semester_id', $semesterId)
             ->first();
 
-        $reportNumber = ClassLearner::where('class_id', $class?->id)
-            ->where('academic_year_id', $academicYearId)
-            ->with('learner')
-            ->get()
-            ->sortBy(fn ($cl) => $cl->learner?->name ?? '')
-            ->values()
-            ->search(fn ($cl) => $cl->learner_id === $learnerId);
-
-        $reportNumber = $reportNumber !== false ? $reportNumber + 1 : null;
+        $reportNumber = $learner->report_number;
 
         return compact(
             'school', 'academicYear', 'semester', 'learner',

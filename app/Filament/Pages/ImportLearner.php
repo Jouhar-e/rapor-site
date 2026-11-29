@@ -10,6 +10,7 @@ use App\Services\ImportService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
@@ -67,6 +68,14 @@ class ImportLearner extends Page implements HasTable
                     ->maxSize(2048)
                     ->storeFiles(false)
                     ->required(),
+                Radio::make('mode')
+                    ->label('Siswa yang sudah ada')
+                    ->options([
+                        ImportService::MODE_SKIP => 'Lewati, jangan ubah data lama (default)',
+                        ImportService::MODE_UPDATE => 'Perbarui data lama dengan data dari file',
+                    ])
+                    ->default(ImportService::MODE_SKIP)
+                    ->helperText('Pencocokan memakai NIS; jika tidak ditemukan, lalu NISN.'),
             ])
             ->statePath('data');
     }
@@ -179,12 +188,14 @@ class ImportLearner extends Page implements HasTable
             ];
         }
 
+        $mode = $this->form->getState()['mode'] ?? ImportService::MODE_SKIP;
         $service = app(ImportService::class);
-        $result = $service->importLearners($mapped);
+        $result = $service->importLearners($mapped, $mode);
 
         ImportHistory::create([
             'type' => 'learner',
             'file_name' => $this->form->getState()['file']?->getClientOriginalName() ?? '',
+            'mode' => $mode,
             'total_rows' => $result->total(),
             'imported' => $result->imported,
             'updated' => $result->updated,
@@ -195,6 +206,7 @@ class ImportLearner extends Page implements HasTable
 
         $this->importResult = [
             'success' => $result->success,
+            'mode' => $mode,
             'imported' => $result->imported,
             'updated' => $result->updated,
             'skipped' => $result->skipped,
@@ -224,6 +236,15 @@ class ImportLearner extends Page implements HasTable
                 TextColumn::make('file_name')
                     ->label('File')
                     ->searchable(),
+                TextColumn::make('mode')
+                    ->label('Mode')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        ImportService::MODE_SKIP => 'Lewati',
+                        ImportService::MODE_UPDATE => 'Perbarui',
+                        default => 'Lama',
+                    })
+                    ->badge()
+                    ->color(fn (?string $state): string => $state === ImportService::MODE_UPDATE ? 'info' : 'gray'),
                 TextColumn::make('total_rows')
                     ->label('Total')
                     ->alignCenter(),

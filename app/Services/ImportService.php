@@ -19,16 +19,26 @@ use Illuminate\Support\Facades\Hash;
 
 class ImportService
 {
+    public const MODE_SKIP = 'skip';
+
+    public const MODE_UPDATE = 'update';
+
     public function __construct(
         protected Tutor $tutor,
         protected Learner $learner,
         protected Grade $grade,
     ) {}
 
-    private function notifyAdmins(string $type, int $imported, int $updated): void
+    private function notifyAdmins(string $type, int $imported, int $updated, int $skipped = 0): void
     {
         $admins = User::role('admin')->get();
-        $message = "Import {$type} selesai: {$imported} baru, {$updated} diperbarui.";
+        $message = "Import {$type} selesai: {$imported} baru, {$updated} diperbarui";
+
+        if ($skipped > 0) {
+            $message .= ", {$skipped} dilewati";
+        }
+
+        $message .= '.';
 
         foreach ($admins as $admin) {
             app(NotificationService::class)->createNotification(
@@ -115,13 +125,14 @@ class ImportService
         );
     }
 
-    public function importLearners(array $data): ImportResult
+    public function importLearners(array $data, string $mode = self::MODE_SKIP): ImportResult
     {
-        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importLearnersWithoutAudit($data));
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importLearnersWithoutAudit($data, $mode));
     }
 
-    protected function importLearnersWithoutAudit(array $data): ImportResult
+    protected function importLearnersWithoutAudit(array $data, string $mode = self::MODE_SKIP): ImportResult
     {
+        $mode = in_array($mode, [self::MODE_SKIP, self::MODE_UPDATE], true) ? $mode : self::MODE_SKIP;
         $imported = 0;
         $updated = 0;
         $skipped = 0;
@@ -160,6 +171,12 @@ class ImportService
             }
 
             if ($learner) {
+                if ($mode === self::MODE_SKIP) {
+                    $skipped++;
+
+                    continue;
+                }
+
                 $learner->update($learnerData);
                 $updated++;
             } else {
@@ -169,8 +186,8 @@ class ImportService
 
         }
 
-        app(AuditService::class)->logImport('learner', $imported, $updated, $skipped, $errors);
-        $this->notifyAdmins('warga belajar', $imported, $updated);
+        app(AuditService::class)->logImport('learner', $imported, $updated, $skipped, $errors, $mode);
+        $this->notifyAdmins('warga belajar', $imported, $updated, $skipped);
 
         return new ImportResult(
             success: empty($errors),
