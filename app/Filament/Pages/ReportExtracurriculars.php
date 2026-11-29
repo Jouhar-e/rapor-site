@@ -172,15 +172,20 @@ class ReportExtracurriculars extends Page implements HasTable
         $extracurricularIds = Extracurricular::orderBy('name')->pluck('id');
         $subjectCasts = $extracurricularIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extracurricular_{$id}")->implode(', ');
 
+        $selectColumns = [
+            'l.nis as nis',
+            'l.name as learner_name',
+            'c.name as class_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($subjectCasts !== '') {
+            $selectColumns[] = DB::raw($subjectCasts);
+        }
+
         $sub = DB::table('learner_extracurriculars', 'le')
-            ->select(
-                'l.nis as nis',
-                'l.name as learner_name',
-                'c.name as class_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($subjectCasts)
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'le.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'le.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'le.semester_id')
@@ -216,16 +221,22 @@ class ReportExtracurriculars extends Page implements HasTable
     {
         $classIds = $this->filters['class_id'] ? [$this->filters['class_id']] : Classes::pluck('id')->toArray();
         $extracurricularIds = Extracurricular::orderBy('name')->pluck('id');
+        $subjectCasts = $extracurricularIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extracurricular_{$id}")->implode(', ');
+
+        $selectColumns = [
+            'l.nis as nis',
+            'l.name as learner_name',
+            'c.name as class_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($subjectCasts !== '') {
+            $selectColumns[] = DB::raw($subjectCasts);
+        }
 
         $records = DB::table('learner_extracurriculars', 'le')
-            ->select(
-                'l.nis as nis',
-                'l.name as learner_name',
-                'c.name as class_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($extracurricularIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extracurricular_{$id}")->implode(', '))
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'le.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'le.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'le.semester_id')

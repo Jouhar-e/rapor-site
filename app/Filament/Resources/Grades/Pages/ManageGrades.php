@@ -462,14 +462,19 @@ class ManageGrades extends Page implements HasTable
         $subjectIds = $this->getPivotSubjects()->pluck('id');
         $subjectCasts = $subjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', ');
 
+        $selectColumns = [
+            'l.nis as nis',
+            'l.name as learner_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($subjectCasts !== '') {
+            $selectColumns[] = DB::raw($subjectCasts);
+        }
+
         $sub = DB::table('grades', 'g')
-            ->select(
-                'l.nis as nis',
-                'l.name as learner_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($subjectCasts)
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'g.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'g.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'g.semester_id')
@@ -504,14 +509,21 @@ class ManageGrades extends Page implements HasTable
             ->pluck('learner_id');
 
         $exportSubjectIds = $this->getPivotSubjects()->pluck('id');
+        $subjectCasts = $exportSubjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', ');
+
+        $selectColumns = [
+            'l.nis as nis',
+            'l.name as learner_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($subjectCasts !== '') {
+            $selectColumns[] = DB::raw($subjectCasts);
+        }
+
         $records = DB::table('grades', 'g')
-            ->select(
-                'l.nis as nis',
-                'l.name as learner_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($exportSubjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', '))
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'g.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'g.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'g.semester_id')

@@ -86,13 +86,18 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
         $extraIds = Extracurricular::orderBy('name')->pluck('id');
         $extraCasts = $extraIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extra_{$id}")->implode(', ');
 
+        $selectColumns = [
+            'l.name as learner_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($extraCasts !== '') {
+            $selectColumns[] = DB::raw($extraCasts);
+        }
+
         $records = DB::table('learner_extracurriculars', 'le')
-            ->select(
-                'l.name as learner_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($extraCasts)
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'le.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'le.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'le.semester_id')
@@ -254,13 +259,18 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
         $extraIds = Extracurricular::orderBy('name')->pluck('id');
         $extraCasts = $extraIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extra_{$id}")->implode(', ');
 
+        $selectColumns = [
+            'l.name as learner_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($extraCasts !== '') {
+            $selectColumns[] = DB::raw($extraCasts);
+        }
+
         $sub = DB::table('learner_extracurriculars', 'le')
-            ->select(
-                'l.name as learner_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($extraCasts)
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'le.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'le.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'le.semester_id')

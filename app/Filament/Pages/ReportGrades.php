@@ -180,15 +180,20 @@ class ReportGrades extends Page implements HasTable
         $subjectIds = Subject::orderBy('name')->pluck('id');
         $subjectCasts = $subjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', ');
 
+        $selectColumns = [
+            'l.nis as nis',
+            'l.name as learner_name',
+            'c.name as class_name',
+            'ay.name as academic_year',
+            's.name as semester',
+        ];
+
+        if ($subjectCasts !== '') {
+            $selectColumns[] = DB::raw($subjectCasts);
+        }
+
         $sub = DB::table('grades', 'g')
-            ->select(
-                'l.nis as nis',
-                'l.name as learner_name',
-                'c.name as class_name',
-                'ay.name as academic_year',
-                's.name as semester',
-                DB::raw($subjectCasts)
-            )
+            ->select($selectColumns)
             ->join('learners as l', 'l.id', '=', 'g.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'g.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'g.semester_id')
