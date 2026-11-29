@@ -64,9 +64,9 @@ class ReportTutors extends Page implements HasTable
         }
     }
 
-    public function form(Schema $statechema): Schema
+    public function form(Schema $schema): Schema
     {
-        return $statechema
+        return $schema
             ->components([
                 Select::make('status')
                     ->label('Status')

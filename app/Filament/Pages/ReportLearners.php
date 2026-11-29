@@ -66,17 +66,17 @@ class ReportLearners extends Page implements HasTable
         }
     }
 
-    public function form(Schema $statechema): Schema
+    public function form(Schema $schema): Schema
     {
-        return $statechema
+        return $schema
             ->components([
                 Select::make('program_id')
                     ->label('Program')
                     ->options(Program::pluck('name', 'id'))
                     ->placeholder('Semua Program')
                     ->reactive()
-                    ->afterStateUpdated(function (callable $stateet) {
-                        $stateet('class_id', null);
+                    ->afterStateUpdated(function (callable $set) {
+                        $set('class_id', null);
                         $this->resetTable();
                     }),
                 Select::make('status')
@@ -95,7 +95,7 @@ class ReportLearners extends Page implements HasTable
                     ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
                     ->placeholder('Semua')
                     ->reactive()
-                    ->afterStateUpdated(function (callable $stateet) {
+                    ->afterStateUpdated(function (callable $set) {
                         $this->resetTable();
                     }),
                 Select::make('class_id')
@@ -155,7 +155,7 @@ class ReportLearners extends Page implements HasTable
     public function exportCsv(): StreamedResponse
     {
         $rows = Learner::query()
-            ->with('program')
+            ->with(['program', 'activeClassLearner.classes'])
             ->when(filled($this->filters['status'] ?? null), fn (Builder $q) => $q->where('status', $this->filters['status']))
             ->when(filled($this->filters['program_id'] ?? null), fn (Builder $q) => $q->where('program_id', $this->filters['program_id']))
             ->when(filled($this->filters['academic_year_id'] ?? null), fn (Builder $q) => $q->whereHas(
@@ -167,13 +167,14 @@ class ReportLearners extends Page implements HasTable
             ->get();
 
         return app(ExcelService::class)->exportReport('learners.xlsx', [
-            'NIS', 'NISN', 'Nama', 'Program', 'Jenis Kelamin',
+            'NIS', 'NISN', 'Nama', 'Program', 'Kelas', 'Jenis Kelamin',
             'Tempat Lahir', 'Tanggal Lahir', 'Alamat', 'Status',
         ], $rows, fn ($row) => [
             $row->nis,
             $row->nisn,
             $row->name,
             $row->program?->name,
+            $row->currentClass?->name ?? '-',
             $row->gender === 'L' ? 'Laki-laki' : 'Perempuan',
             $row->birth_place,
             $row->birth_date?->format('Y-m-d'),
