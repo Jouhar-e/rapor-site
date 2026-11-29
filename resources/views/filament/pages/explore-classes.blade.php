@@ -91,6 +91,12 @@
                                                 {{ count($classGroup['learners']) }} siswa
                                             </span>
 
+                                            <a href="{{ route('filament.admin.resources.classes.learners', ['record' => $classGroup['class']->getKey()]) }}"
+                                                x-on:click.stop
+                                                style="font-size: 0.75rem; font-weight: 600; color: #1d4ed8; text-decoration: none; white-space: nowrap;">
+                                                Kelola
+                                            </a>
+
                                             <div style="margin-left: 0.5rem; transition: transform 0.2s;"
                                                 x-bind:style="openClass ? 'transform: rotate(180deg);' : ''">
                                                 <x-filament::icon icon="heroicon-o-chevron-down"

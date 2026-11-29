@@ -3,11 +3,13 @@
 namespace App\Filament\Resources\Classes;
 
 use App\Filament\Resources\Classes\Pages\ManageClasses;
+use App\Filament\Resources\Classes\Pages\ManageClassHomeroomTeachers;
 use App\Filament\Resources\Classes\Pages\ManageClassLearners;
 use App\Filament\Resources\Classes\Pages\ManageClassSubjects;
 use App\Models\Classes;
 use App\Models\Phase;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -45,6 +47,28 @@ class ClassesResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return 'Kelas';
+    }
+
+    /** @return array<int, Action> */
+    public static function rombelActions(): array
+    {
+        return [
+            Action::make('homeroomTeachers')
+                ->label('Wali Kelas')
+                ->icon('heroicon-o-user-circle')
+                ->color('info')
+                ->url(fn (Model $record): string => static::getUrl('homeroom-teachers', ['record' => $record])),
+            Action::make('learners')
+                ->label('Peserta Didik')
+                ->icon('heroicon-o-users')
+                ->color('success')
+                ->url(fn (Model $record): string => static::getUrl('learners', ['record' => $record])),
+            Action::make('subjects')
+                ->label('Mata Pelajaran')
+                ->icon('heroicon-o-book-open')
+                ->color('warning')
+                ->url(fn (Model $record): string => static::getUrl('subjects', ['record' => $record])),
+        ];
     }
 
     public static function form(Schema $schema): Schema
@@ -140,16 +164,11 @@ class ClassesResource extends Resource
                 //
             ])
             ->recordActions([
-                Action::make('manageLearners')
-                    ->label('Peserta Didik')
-                    ->icon('heroicon-o-users')
-                    ->color('success')
-                    ->url(fn (Model $record): string => route('filament.admin.resources.classes.learners', $record)),
-                Action::make('manageSubjects')
-                    ->label('Mata Pelajaran')
-                    ->icon('heroicon-o-book-open')
-                    ->color('warning')
-                    ->url(fn (Model $record): string => route('filament.admin.resources.classes.subjects', $record)),
+                ActionGroup::make(static::rombelActions())
+                    ->label('Kelola Rombel')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->color('info')
+                    ->button(),
                 EditAction::make(),
                 DeleteAction::make()
                     ->before(function (DeleteAction $action, Classes $record) {
@@ -217,6 +236,7 @@ class ClassesResource extends Resource
     {
         return [
             'index' => ManageClasses::route('/'),
+            'homeroom-teachers' => ManageClassHomeroomTeachers::route('/{record}/homeroom-teachers'),
             'learners' => ManageClassLearners::route('/{record}/learners'),
             'subjects' => ManageClassSubjects::route('/{record}/subjects'),
         ];

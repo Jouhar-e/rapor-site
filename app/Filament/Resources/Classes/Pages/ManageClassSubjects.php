@@ -103,8 +103,45 @@ class ManageClassSubjects extends Page implements HasTable
                     ->modalWidth('lg'),
             ])
             ->emptyStateHeading('Belum ada mata pelajaran')
-            ->emptyStateDescription('Kelas ini belum memiliki mata pelajaran. Tambahkan melalui menu Manajemen Mata Pelajaran.')
-            ->emptyStateIcon('heroicon-o-book-open');
+            ->emptyStateDescription('Kelas ini belum memiliki mata pelajaran. Tambahkan melalui tombol di bawah.')
+            ->emptyStateIcon('heroicon-o-book-open')
+            ->toolbarActions([
+                Action::make('addSubject')
+                    ->label('Tambah Mata Pelajaran')
+                    ->icon('heroicon-o-plus')
+                    ->form([
+                        Select::make('subject_group_id')
+                            ->label('Kelompok Mata Pelajaran')
+                            ->options(fn () => SubjectGroup::where('is_active', true)->pluck('name', 'id'))
+                            ->placeholder('Pilih Kelompok'),
+                        TextInput::make('code')
+                            ->label('Kode')
+                            ->required()
+                            ->maxLength(255),
+                        TextInput::make('name')
+                            ->label('Nama Mata Pelajaran')
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('description')
+                            ->label('Keterangan')
+                            ->default(null)
+                            ->columnSpanFull(),
+                        Toggle::make('is_active')
+                            ->label('Aktif')
+                            ->default(true),
+                    ])
+                    ->action(function (array $data): void {
+                        Subject::create($data + ['class_id' => $this->class->id]);
+                        $this->resetTable();
+
+                        Notification::make()
+                            ->title('Berhasil')
+                            ->body('Mata pelajaran berhasil ditambahkan.')
+                            ->success()
+                            ->send();
+                    })
+                    ->modalWidth('lg'),
+            ]);
     }
 
     protected function getHeaderActions(): array
