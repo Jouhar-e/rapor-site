@@ -18,12 +18,14 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class LearnerResource extends Resource
@@ -55,11 +57,15 @@ class LearnerResource extends Resource
             ->components([
                 TextInput::make('nis')
                     ->label('NIS')
-                    ->required()
-                    ->unique(ignoreRecord: true),
+                    ->nullable()
+                    ->live()
+                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->ignoreNulls())
+                    ->helperText('Boleh kosong. Jika NIS dan NISN kosong, isi tanggal lahir dan nama ibu.'),
                 TextInput::make('nisn')
                     ->label('NISN')
-                    ->nullable(),
+                    ->nullable()
+                    ->live()
+                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->ignoreNulls()),
                 TextInput::make('name')
                     ->label('Nama Lengkap')
                     ->required()
@@ -75,7 +81,8 @@ class LearnerResource extends Resource
                     ->label('Tempat Lahir')
                     ->maxLength(255),
                 DatePicker::make('birth_date')
-                    ->label('Tanggal Lahir'),
+                    ->label('Tanggal Lahir')
+                    ->required(fn (Get $get): bool => blank($get('nis')) && blank($get('nisn'))),
                 Textarea::make('address')
                     ->label('Alamat')
                     ->rows(3)
@@ -131,7 +138,8 @@ class LearnerResource extends Resource
                             ->maxLength(255),
                         TextInput::make('mother_name')
                             ->label('Nama Ibu')
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->required(fn (Get $get): bool => blank($get('nis')) && blank($get('nisn'))),
                         TextInput::make('mother_job')
                             ->label('Pekerjaan Ibu')
                             ->maxLength(255),

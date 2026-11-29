@@ -7,7 +7,6 @@ use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\HomeroomTeacher;
 use App\Models\ImportHistory;
-use App\Models\Learner;
 use App\Models\Semester;
 use App\Services\ImportService;
 use BackedEnum;
@@ -118,10 +117,12 @@ class ImportHomeroomNote extends Page implements HasTable
         $headers = array_map('strval', array_map('trim', $rows[0]));
         array_shift($rows);
 
-        $required = ['nis', 'name'];
-        $missing = array_diff($required, $headers);
-        if (! empty($missing)) {
-            $this->addError('data.file', 'Kolom wajib tidak ditemukan: '.implode(', ', $missing));
+        $hasIdentity = in_array('learner_id', $headers)
+            || ! empty(array_intersect(['nis', 'nisn'], $headers))
+            || empty(array_diff(['name', 'birth_date', 'mother_name'], $headers));
+
+        if (! $hasIdentity) {
+            $this->addError('data.file', 'Header harus memuat nis atau nisn, atau kombinasi name + birth_date + mother_name.');
 
             return;
         }
@@ -135,7 +136,7 @@ class ImportHomeroomNote extends Page implements HasTable
             }
             $record = array_combine($headers, array_slice($row, 0, $headerCount));
             $record = array_map(fn ($v) => $v !== null ? trim((string) $v) : '', $record);
-            if (! empty($record['nis']) || ! empty($record['name'])) {
+            if (! empty($record['nis']) || ! empty($record['nisn']) || ! empty($record['name'])) {
                 $records[] = $record;
             }
         }
@@ -170,16 +171,15 @@ class ImportHomeroomNote extends Page implements HasTable
         $semesterId = session('import_homeroom_note_semester_id');
 
         $mapped = [];
-        $nisList = collect($records)->pluck('nis')->filter()->unique()->values()->all();
-        $learners = Learner::whereIn('nis', $nisList)->get()->keyBy('nis');
 
         foreach ($records as $row) {
-            $nis = $row['nis'] ?? '';
-            $learner = $learners->get($nis);
-
             $mapped[] = [
-                'learner_id' => $learner?->id,
-                'nis' => $nis,
+                'learner_id' => $row['learner_id'] ?? null,
+                'nis' => $row['nis'] ?? '',
+                'nisn' => $row['nisn'] ?? '',
+                'name' => $row['name'] ?? '',
+                'birth_date' => $row['birth_date'] ?? '',
+                'mother_name' => $row['mother_name'] ?? '',
                 'academic_year_id' => $academicYearId,
                 'semester_id' => $semesterId,
                 'note' => $row['note'] ?? '',
@@ -189,7 +189,7 @@ class ImportHomeroomNote extends Page implements HasTable
         $service = app(ImportService::class);
         $result = $service->importHomeroomNotes($mapped);
 
-        ImportHistory::create([
+        $history = ImportHistory::create([
             'type' => 'homeroom-note',
             'file_name' => $this->form->getState()['file']?->getClientOriginalName() ?? '',
             'total_rows' => $result->total(),
@@ -201,6 +201,7 @@ class ImportHomeroomNote extends Page implements HasTable
         ]);
 
         $this->importResult = [
+            'history_id' => $history->id,
             'success' => $result->success,
             'imported' => $result->imported,
             'updated' => $result->updated,
@@ -262,6 +263,14 @@ class ImportHomeroomNote extends Page implements HasTable
                     ->label('Tanggal')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
+            ])
+            ->actions([
+                Action::make('unduh_error')
+                    ->label('Unduh Error')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('danger')
+                    ->url(fn (ImportHistory $record): string => route('import.errors', $record))
+                    ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
     }
 

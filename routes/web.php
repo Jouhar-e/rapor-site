@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ImportHistory;
 use App\Services\ExcelService;
 use Illuminate\Support\Facades\Route;
 
@@ -20,3 +21,23 @@ Route::get('/homeroom-note/template/{class?}', function ($class = null) {
 Route::get('/extracurricular/template/{class?}', function ($class = null) {
     return app(ExcelService::class)->downloadExtracurricularTemplate($class ? (int) $class : null);
 })->middleware(['web', 'auth'])->name('extracurricular.template');
+
+Route::get('/import/{importHistory}/errors', function (ImportHistory $importHistory) {
+    $permission = match ($importHistory->type) {
+        'tutor' => 'import.tutor',
+        'learner' => 'import.learner',
+        'grade' => 'import.grade',
+        'attendance' => 'import.attendance',
+        'homeroom-note' => 'import.homeroom-note',
+        'extracurricular' => 'import.extracurricular',
+        'subject' => 'import.subject',
+        default => null,
+    };
+
+    abort_if($permission === null || ! auth()->user()->can($permission), 403);
+
+    return app(ExcelService::class)->downloadImportErrors(
+        $importHistory->errors ?? [],
+        'error-import-'.$importHistory->id,
+    );
+})->middleware(['web', 'auth'])->name('import.errors');

@@ -199,7 +199,7 @@ class ImportSubject extends Page implements HasTable
         $service = app(ImportService::class);
         $result = $service->importSubjects($mapped);
 
-        ImportHistory::create([
+        $history = ImportHistory::create([
             'type' => 'subject',
             'file_name' => $this->form->getState()['file']?->getClientOriginalName() ?? '',
             'total_rows' => $result->total(),
@@ -211,6 +211,7 @@ class ImportSubject extends Page implements HasTable
         ]);
 
         $this->importResult = [
+            'history_id' => $history->id,
             'success' => $result->success,
             'imported' => $result->imported,
             'updated' => $result->updated,
@@ -270,6 +271,14 @@ class ImportSubject extends Page implements HasTable
                     ->label('Tanggal')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
+            ])
+            ->actions([
+                Action::make('unduh_error')
+                    ->label('Unduh Error')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('danger')
+                    ->url(fn (ImportHistory $record): string => route('import.errors', $record))
+                    ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
     }
 

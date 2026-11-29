@@ -5,7 +5,7 @@
                 Upload File XLSX
             </x-slot>
             <x-slot name="description">
-                Kolom wajib: nis, nisn, name, gender, birth_place, birth_date, address, status, religion, child_order, phone, admission_date, admission_class, admission_status, data orang tua/wali, dan report_number. Default: siswa yang sudah ada dilewati.
+                Kolom wajib: name, gender, birth_place, address, status, religion, child_order, phone, admission_date, admission_class, admission_status, data orang tua/wali, dan report_number. Identitas: nis atau nisn, atau kombinasi name + birth_date + mother_name (nis/nisn boleh kosong). Pencocokan: NISN → NIS → kombinasi tersebut. Default: siswa yang sudah ada dilewati.
             </x-slot>
 
             <form wire:submit="preview">
@@ -55,6 +55,14 @@
                 {{ $importResult['imported'] }} baris baru, {{ $importResult['updated'] }} diperbarui, {{ $importResult['skipped'] }} dilewati{{ $hasErrors ? ', ' . count($importResult['errors']) . ' error' : '' }}. Mode: {{ $importResult['mode'] === \App\Services\ImportService::MODE_UPDATE ? 'Perbarui' : 'Lewati' }}.
             </x-slot>
         </x-filament::callout>
+
+        @if ($hasErrors && ! empty($importResult['history_id']))
+            <div class="mt-4">
+                <x-filament::button tag="a" color="danger" icon="heroicon-o-arrow-down-tray" :href="route('import.errors', $importResult['history_id'])" target="_blank">
+                    Unduh Error (XLSX)
+                </x-filament::button>
+            </div>
+        @endif
 
         @if ($hasErrors)
             <x-filament::section secondary compact collapsible :collapsed="false" class="mt-6">

@@ -56,6 +56,14 @@
             </x-slot>
         </x-filament::callout>
 
+        @if ($hasErrors && ! empty($importResult['history_id']))
+            <div class="mt-4">
+                <x-filament::button tag="a" color="danger" icon="heroicon-o-arrow-down-tray" :href="route('import.errors', $importResult['history_id'])" target="_blank">
+                    Unduh Error (XLSX)
+                </x-filament::button>
+            </div>
+        @endif
+
         @if ($hasErrors)
             <x-filament::section secondary compact collapsible :collapsed="false" class="mt-6">
                 <x-slot name="heading">

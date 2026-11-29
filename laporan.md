@@ -63,7 +63,7 @@ Modul rapor awalnya ditunda dalam PRD final, lalu diimplementasikan pada 16 Juli
 | 25 Jul 2026 | `45b8bba` | Kartu statistik admin memakai data tren dinamis (hitung record baru bulan berjalan). |
 | 9 Agu 2026 | `3d679ad` | **Dukungan dark mode penuh** + migrasi inline style pada 9 widget dashboard. |
 | 29 Nov 2026 | `f679e3c`, `9530e95`, `e7d25d7`, `5e3367a`, Fase 4 | Laporan fitur dibuat; **Fase 1** mengunci satu penempatan kelas per tahun ajaran dan menghapus `semester_id` dari `class_learners`; **Fase 2** menyatukan wali kelas/siswa/mapel di menu Kelas; **Fase 3** mengamankan cetak rapor, restore backup, audit, dan permission; **Fase 4** menyinkronkan dokumentasi, menambah feature test, dan push ke `origin/main`. |
-| 29 Nov 2026 | Perubahan lanjutan | Import Peserta Didik mendapat mode **`skip` sebagai default** (opsi `update` untuk menimpa); nomor rapor diambil dari `learners.report_number`, bukan urutan rombel. |
+| 29 Nov 2026 | Perubahan lanjutan | Import Peserta Didik mendapat mode **`skip` sebagai default** (opsi `update` untuk menimpa); nomor rapor diambil dari `learners.report_number`, bukan urutan rombel. Identitas siswa dipetakan dengan prioritas **NISN → NIS → nama + tanggal lahir + nama ibu**, NIS boleh kosong, error import dapat diunduh XLSX. |
 
 ---
 
@@ -127,7 +127,7 @@ Yang **disembunyikan dari sidebar** (`$shouldRegisterNavigation = false`): `Clas
 | Tahun Ajaran | Nama, tanggal mulai/selesai, `is_active`, `is_archived`; hanya satu tahun aktif; tahun arsip dibatasi. |
 | Semester | Terkait tahun ajaran, nama, `is_active` (ganjil/genap dapat aktif bersamaan). |
 | Tutor | Form membuat/mengupdate `User` sekaligus record `Tutor`, sinkron email & password, peringatan saat hapus (wali kelas & akun ikut terhapus), aksi import. |
-| Peserta Didik | Biodata lengkap: NIS/NISN, identitas, agama, anak ke, telepon, tanggal diterima, kelas awal, status masuk, nama/pekerjaan ayah-ibu-wali, nomor rapor; kolom turunan kelas & tahun ajaran; filter kelas; aksi import; halaman `LearnerProfile` (nilai, catatan, ekstrakurikuler per semester). |
+| Peserta Didik | Biodata lengkap: NIS/NISN opsional, identitas, agama, anak ke, telepon, tanggal diterima, kelas awal, status masuk, nama/pekerjaan ayah-ibu-wali, nomor rapor; NIS/NISN kosong mewajibkan tanggal lahir + nama ibu; kolom turunan kelas & tahun ajaran; filter kelas; aksi import; halaman `LearnerProfile` (nilai, catatan, ekstrakurikuler per semester). |
 | Kelas | Wizard multi-langkah **Program → Identitas → Mata Pelajaran**; satu pintu **Kelola** (action group pada baris) untuk wali kelas (`ManageClassHomeroomTeachers`), peserta (`ManageClassLearners`: pencarian, filter program/gender, aksi massal, kapasitas 50, kunci peserta yang sudah punya nilai), dan mapel (`ManageClassSubjects` via modal). |
 | Mata Pelajaran | Terkait kelas & kelompok mapel, kode, nama, deskripsi, status; aksi import. |
 | Kelompok Mata Pelajaran | Nama, urutan, deskripsi, status (Umum, Pemberdayaan & Keterampilan, Muatan Lokal). |
@@ -160,8 +160,11 @@ Yang **disembunyikan dari sidebar** (`$shouldRegisterNavigation = false`): `Clas
 - **7 halaman import** (Tutor, Peserta Didik, Nilai, Presensi, Catatan Wali Kelas, Ekstrakurikuler, Mata Pelajaran), seluruhnya XLSX-only dan tersembunyi dari navigasi.
 - Alur umum: pilih tahun ajaran/semester/konteks → upload `.xlsx` (`IOFactory::load`) → validasi header & preview 10 baris (`ImportPreviewTableWidget`) → eksekusi `ImportService` → simpan statistik & error ke `ImportHistory` → notifikasi admin → satu entri audit `import` dari `AuditService` (CRUD model saat import dimatikan agar tidak dobel).
 - Strategi umum: data sama → lewati, berubah → perbarui, baru → insert; laporan hasil mencakup `imported`, `updated`, `skipped`, `errors` (DTO `ImportResult`).
-- **Import Peserta Didik** memiliki mode: `skip` (default — siswa yang sudah ada berdasarkan NIS/NISN **tidak ditimpa**, dihitung `skipped`) atau `update` (timpa semua field yang dipetakan). Mode dicatat di `import_histories.mode` dan audit log. `only_new` tidak dipakai karena efeknya identik dengan `skip` untuk entitas siswa.
-- `ExcelService` menyediakan 7 template unduhan dan ekspor: nilai satuan, pivot nilai, pivot presensi, pivot catatan, pivot ekstrakurikuler, serta helper generik `exportReport()` untuk keenam halaman laporan.
+- **Identitas siswa** dicocokkan dengan prioritas **NISN → NIS → nama + tanggal lahir + nama ibu**, dipakai untuk create dan update. Siswa baru tanpa NIS/NISN tetap ditambahkan dengan kedua kolom NULL; bentrok/ambiguitas menghasilkan error tanpa menimpa data. `nis` dinyatakan nullable via migrasi baru; `nisn` tidak diberi unique index karena data lama bisa duplikat.
+- **Import Peserta Didik** memiliki mode: `skip` (default — siswa yang sudah ada **tidak ditimpa**, dihitung `skipped`) atau `update` (timpa semua field yang dipetakan). Mode dicatat di `import_histories.mode` dan audit log. `only_new` tidak dipakai karena efeknya identik dengan `skip` untuk entitas siswa.
+- **Import transaksi** (nilai, presensi, catatan wali kelas, ekstrakurikuler) menerima `nisn` atau kombinasi identitas sebagai pengganti `nis`; `learner_id` eksplisit tetap didukung. Template XLSX untuk keempat modul kini memuat kolom identitas lengkap.
+- **Error import** dapat diunduh sebagai XLSX langsung dari hasil import maupun dari tabel riwayat. File memuat baris, prioritas identitas, NISN, NIS, nama, tanggal lahir, nama ibu, field, dan pesan error. Route `import.errors` dibatasi permission sesuai jenis import.
+- `ExcelService` menyediakan 7 template unduhan dan ekspor: nilai satuan, pivot nilai, pivot presensi, pivot catatan, pivot ekstrakurikuler, serta helper generik `exportReport()` untuk keenam halaman laporan dan unduhan error.
 - `ExportGrade` (akses `export.grade`) mengekspor nilai berdasarkan tahun ajaran, semester, kelas, dan mapel.
 
 ### 6.6 Laporan
@@ -270,13 +273,15 @@ Pembatasan baris data tutor memakai pola `HomeroomTeacher::where('user_id', Auth
 | Dokumentasi usang & tanpa test | Selesai: `AGENTS.md` sinkron, `laporan.md` diperbarui, feature test hijau. |
 | Import siswa selalu menimpa data lama | Selesai: mode `skip` sebagai default; mode `update` tersedia bila ingin menimpa. |
 | Nomor rapor dihitung dari urutan rombel | Selesai: diambil dari `learners.report_number`. |
+| Identitas siswa hanya berbasis NIS | Selesai: prioritas NISN → NIS → nama + tanggal lahir + nama ibu; NIS boleh kosong. |
+| Error import hanya tampil di layar | Selesai: dapat diunduh sebagai XLSX dari hasil import dan riwayat. |
 | Commit belum ter-push | Selesai: seluruh commit dikirim ke `origin/main`. |
 
 Utang teknis yang masih terbuka:
 
 1. `config/backup.php` belum ada; `BackupService` masih memakai fallback disk `local`.
 2. Restore belum memiliki mode *dry-run*; konfirmasi eksplisit sudah ada pada action Filament.
-3. Cakupan test mencakup alur rombel/promosi, nilai/backup, dan mode import siswa; export, PDF, dan policy belum punya test khusus.
+3. Cakupan test mencakup alur rombel/promosi, nilai/backup, mode import siswa, prioritas identitas, error bentrok, import transaksi via NISN/learner_id, dan unduhan error; export, PDF, dan policy belum punya test khusus.
 4. Cetak PDF tetap memerlukan Chromium yang terpasang via Puppeteer di lingkungan produksi.
 5. Dokumen PRD historis masih menyebut `competency_templates` dan `learner_reports` sebagai catatan evolusi; tidak ada tabel/kode aktif yang memakainya.
 

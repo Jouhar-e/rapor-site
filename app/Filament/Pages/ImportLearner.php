@@ -75,7 +75,7 @@ class ImportLearner extends Page implements HasTable
                         ImportService::MODE_UPDATE => 'Perbarui data lama dengan data dari file',
                     ])
                     ->default(ImportService::MODE_SKIP)
-                    ->helperText('Pencocokan memakai NIS; jika tidak ditemukan, lalu NISN.'),
+                    ->helperText('Pencocokan: NISN → NIS → nama + tanggal lahir + nama ibu.'),
             ])
             ->statePath('data');
     }
@@ -103,7 +103,16 @@ class ImportLearner extends Page implements HasTable
         $headers = array_map('strval', array_map('trim', $rows[0]));
         array_shift($rows);
 
-        $required = ['nis', 'nisn', 'name', 'gender', 'birth_place', 'birth_date', 'address', 'status', 'religion', 'child_order', 'phone', 'admission_date', 'admission_class', 'admission_status', 'father_name', 'father_job', 'mother_name', 'mother_job', 'guardian_name', 'guardian_job', 'report_number'];
+        $required = ['name', 'gender', 'birth_place', 'address', 'status', 'religion', 'child_order', 'phone', 'admission_date', 'admission_class', 'admission_status', 'father_name', 'father_job', 'mother_job', 'guardian_name', 'guardian_job', 'report_number'];
+
+        $hasIdentity = ! empty(array_intersect(['nis', 'nisn'], $headers))
+            || empty(array_diff(['name', 'birth_date', 'mother_name'], $headers));
+
+        if (! $hasIdentity) {
+            $this->addError('data.file', 'Header harus memuat nis atau nisn, atau kombinasi name + birth_date + mother_name.');
+
+            return;
+        }
 
         $missing = array_diff($required, $headers);
         if (! empty($missing)) {
@@ -121,7 +130,7 @@ class ImportLearner extends Page implements HasTable
             }
             $record = array_combine($headers, array_slice($row, 0, $headerCount));
             $record = array_map(fn ($v) => $v !== null ? trim((string) $v) : '', $record);
-            if (! empty($record['nis']) || ! empty($record['name'])) {
+            if (! empty($record['nis']) || ! empty($record['nisn']) || ! empty($record['name'])) {
                 $records[] = $record;
             }
         }
@@ -192,7 +201,7 @@ class ImportLearner extends Page implements HasTable
         $service = app(ImportService::class);
         $result = $service->importLearners($mapped, $mode);
 
-        ImportHistory::create([
+        $history = ImportHistory::create([
             'type' => 'learner',
             'file_name' => $this->form->getState()['file']?->getClientOriginalName() ?? '',
             'mode' => $mode,
@@ -206,6 +215,7 @@ class ImportLearner extends Page implements HasTable
 
         $this->importResult = [
             'success' => $result->success,
+            'history_id' => $history->id,
             'mode' => $mode,
             'imported' => $result->imported,
             'updated' => $result->updated,
@@ -273,6 +283,14 @@ class ImportLearner extends Page implements HasTable
                     ->label('Tanggal')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
+            ])
+            ->actions([
+                Action::make('unduh_error')
+                    ->label('Unduh Error')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('danger')
+                    ->url(fn (ImportHistory $record): string => route('import.errors', $record))
+                    ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
     }
 

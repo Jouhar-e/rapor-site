@@ -15,18 +15,22 @@ class ExcelService
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $headers = ['nis', 'name', 'sick', 'permission', 'absent'];
+        $headers = ['nis', 'nisn', 'name', 'birth_date', 'mother_name', 'sick', 'permission', 'absent'];
 
-        foreach (range('A', 'E') as $i => $col) {
+        foreach (range('A', 'H') as $i => $col) {
             $sheet->setCellValue($col.'1', $headers[$i]);
             $sheet->getStyle($col.'1')->getFont()->setBold(true);
         }
 
-        $sheet->getColumnDimension('A')->setWidth(15);
-        $sheet->getColumnDimension('B')->setWidth(30);
-        $sheet->getColumnDimension('C')->setWidth(10);
-        $sheet->getColumnDimension('D')->setWidth(10);
-        $sheet->getColumnDimension('E')->setWidth(10);
+        foreach (['A', 'B', 'D', 'E'] as $col) {
+            $sheet->getColumnDimension($col)->setWidth(18);
+        }
+
+        $sheet->getColumnDimension('C')->setWidth(30);
+
+        foreach (['F', 'G', 'H'] as $col) {
+            $sheet->getColumnDimension($col)->setWidth(10);
+        }
 
         if ($classId) {
             $class = Classes::with('classLearners.learner')->find($classId);
@@ -35,10 +39,13 @@ class ExcelService
                 $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
                 foreach ($sorted as $cl) {
                     $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->name ?? '');
-                    $sheet->setCellValue('C'.$row, 0);
-                    $sheet->setCellValue('D'.$row, 0);
-                    $sheet->setCellValue('E'.$row, 0);
+                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
+                    $sheet->setCellValue('F'.$row, 0);
+                    $sheet->setCellValue('G'.$row, 0);
+                    $sheet->setCellValue('H'.$row, 0);
                     $row++;
                 }
             }
@@ -59,20 +66,19 @@ class ExcelService
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $headers = ['nis', 'name', 'task_score', 'pts_score', 'pas_score', 'practice_score', 'competency_description'];
+        $headers = ['nis', 'nisn', 'name', 'birth_date', 'mother_name', 'task_score', 'pts_score', 'pas_score', 'practice_score', 'competency_description'];
 
-        foreach (range('A', 'G') as $i => $col) {
+        foreach (range('A', 'J') as $i => $col) {
             $sheet->setCellValue($col.'1', $headers[$i]);
             $sheet->getStyle($col.'1')->getFont()->setBold(true);
         }
 
-        $sheet->getColumnDimension('A')->setWidth(15);
-        $sheet->getColumnDimension('B')->setWidth(30);
-        $sheet->getColumnDimension('C')->setWidth(15);
-        $sheet->getColumnDimension('D')->setWidth(15);
-        $sheet->getColumnDimension('E')->setWidth(15);
-        $sheet->getColumnDimension('F')->setWidth(15);
-        $sheet->getColumnDimension('G')->setWidth(40);
+        foreach (['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I'] as $col) {
+            $sheet->getColumnDimension($col)->setWidth(18);
+        }
+
+        $sheet->getColumnDimension('C')->setWidth(30);
+        $sheet->getColumnDimension('J')->setWidth(40);
 
         if ($classId) {
             $class = Classes::with('classLearners.learner')->find($classId);
@@ -81,7 +87,10 @@ class ExcelService
                 $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
                 foreach ($sorted as $cl) {
                     $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
                     $row++;
                 }
             }
@@ -320,16 +329,19 @@ class ExcelService
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $headers = ['nis', 'name', 'note'];
+        $headers = ['nis', 'nisn', 'name', 'birth_date', 'mother_name', 'note'];
 
-        foreach (range('A', 'C') as $i => $col) {
+        foreach (range('A', 'F') as $i => $col) {
             $sheet->setCellValue($col.'1', $headers[$i]);
             $sheet->getStyle($col.'1')->getFont()->setBold(true);
         }
 
-        $sheet->getColumnDimension('A')->setWidth(15);
-        $sheet->getColumnDimension('B')->setWidth(30);
-        $sheet->getColumnDimension('C')->setWidth(60);
+        foreach (['A', 'B', 'D', 'E'] as $col) {
+            $sheet->getColumnDimension($col)->setWidth(18);
+        }
+
+        $sheet->getColumnDimension('C')->setWidth(30);
+        $sheet->getColumnDimension('F')->setWidth(60);
 
         if ($classId) {
             $class = Classes::with('classLearners.learner')->find($classId);
@@ -338,7 +350,10 @@ class ExcelService
                 $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
                 foreach ($sorted as $cl) {
                     $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
                     $row++;
                 }
             }
@@ -361,17 +376,19 @@ class ExcelService
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $headers = ['nis', 'name', 'grade', 'description'];
+        $headers = ['nis', 'nisn', 'name', 'birth_date', 'mother_name', 'grade', 'description'];
 
-        foreach (range('A', 'D') as $i => $col) {
+        foreach (range('A', 'G') as $i => $col) {
             $sheet->setCellValue($col.'1', $headers[$i]);
             $sheet->getStyle($col.'1')->getFont()->setBold(true);
         }
 
-        $sheet->getColumnDimension('A')->setWidth(15);
-        $sheet->getColumnDimension('B')->setWidth(30);
-        $sheet->getColumnDimension('C')->setWidth(15);
-        $sheet->getColumnDimension('D')->setWidth(30);
+        foreach (['A', 'B', 'D', 'E', 'F'] as $col) {
+            $sheet->getColumnDimension($col)->setWidth(18);
+        }
+
+        $sheet->getColumnDimension('C')->setWidth(30);
+        $sheet->getColumnDimension('G')->setWidth(30);
 
         if ($classId) {
             $class = Classes::with('classLearners.learner')->find($classId);
@@ -380,7 +397,10 @@ class ExcelService
                 $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
                 foreach ($sorted as $cl) {
                     $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
                     $row++;
                 }
             }
@@ -497,6 +517,41 @@ class ExcelService
         $response->headers->set('Content-Disposition', 'attachment; filename="'.$cleanName.'"');
 
         return $response;
+    }
+
+    /**
+     * @param  array<int, array{row?: int, errors?: array<string, array<int, string>>, context?: array<string, string|null>}>  $errors
+     */
+    public function downloadImportErrors(array $errors, string $filename = 'error-import.xlsx'): StreamedResponse
+    {
+        $rows = [];
+
+        foreach ($errors as $error) {
+            $context = is_array($error['context'] ?? null) ? $error['context'] : [];
+
+            foreach ((array) ($error['errors'] ?? []) as $field => $messages) {
+                foreach ((array) $messages as $message) {
+                    $rows[] = [
+                        $error['row'] ?? '',
+                        $context['method'] ?? '',
+                        $context['nisn'] ?? '',
+                        $context['nis'] ?? '',
+                        $context['name'] ?? '',
+                        $context['birth_date'] ?? '',
+                        $context['mother_name'] ?? '',
+                        $field,
+                        (string) $message,
+                    ];
+                }
+            }
+        }
+
+        return $this->exportReport(
+            $filename,
+            ['Baris', 'Prioritas identitas', 'NISN', 'NIS', 'Nama', 'Tanggal lahir', 'Nama ibu', 'Field', 'Pesan'],
+            $rows,
+            fn (array $row): array => $row,
+        );
     }
 
     public function downloadTutorTemplate(): StreamedResponse

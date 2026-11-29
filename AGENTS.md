@@ -128,7 +128,13 @@ Di Filter Scout / SelectFilter, `$state = ['value' => null]` bukan null — paka
 
 Semua import pakai **PhpSpreadsheet `IOFactory`** untuk parse `.xlsx`. Export pakai `ExcelService::exportReport()`. CSV tidak didukung.
 
-**Import Peserta Didik** punya mode di `ImportService`: `MODE_SKIP` (default — siswa yang cocok berdasarkan NIS/NISN dilewati, tidak ditimpa) dan `MODE_UPDATE` (timpa semua field yang dipetakan). Mode disimpan di `import_histories.mode` dan ikut dicatat di audit log.
+**Import Peserta Didik** punya mode di `ImportService`: `MODE_SKIP` (default — siswa yang cocok dilewati, tidak ditimpa) dan `MODE_UPDATE` (timpa semua field yang dipetakan). Mode disimpan di `import_histories.mode` dan ikut dicatat di audit log.
+
+**Identitas siswa** dicocokkan dengan prioritas **NISN → NIS → nama + tanggal lahir + nama ibu** untuk create *dan* update. NIS/NISN boleh kosong; jika keduanya kosong, kombinasi tiga field wajib diisi. Siswa baru tanpa NIS/NISN tetap ditambahkan dengan `nis` dan `nisn` bernilai NULL (bukan placeholder). Ambiguitas (duplikat NISN/NIS/kombinasi) atau identitas yang bertentangan menghasilkan error dan tidak menimpa data. `nis` sudah nullable (migration `2026_11_29_130000_make_learners_nis_nullable.php`); `nisn` sengaja tidak di-unique di DB, deteksi duplikat dilakukan di aplikasi.
+
+**Import transaksi** (nilai/presensi/catatan wali/ekstrakurikuler) menerima `nisn` atau kombinasi identitas sebagai pengganti `nis`; `learner_id` eksplisit tetap didukung dan mengabaikan pencocokan identitas. Template XLSX menyertakan `nis`, `nisn`, `name`, `birth_date`, dan `mother_name`.
+
+**Error import** dapat diunduh sebagai XLSX dari hasil import maupun tabel riwayat via route `import.errors` (`ExcelService::downloadImportErrors()`). Route dibatasi permission `import.{type}` sesuai jenis riwayat.
 
 **Nomor rapor** diambil langsung dari `learners.report_number` di `ReportCardService`, bukan dihitung dari urutan alfabet rombel. `report_number` ikut diimpor dari XLSX.
 
