@@ -29,23 +29,30 @@ class BackupService
         ]);
 
         $database = config('database.connections.mysql.database');
-        $username = config('database.connections.mysql.username');
-        $password = config('database.connections.mysql.password');
-        $host = config('database.connections.mysql.host');
-        $port = config('database.connections.mysql.port', 3306);
+        $driver = DB::connection()->getDriverName();
 
         $sqlContent = "-- Database Backup: {$database}\n";
         $sqlContent .= '-- Generated: '.now()."\n\n";
 
-        $tables = DB::select('SHOW TABLES');
-        $tableKey = "Tables_in_{$database}";
+        $tables = $driver === 'sqlite'
+            ? collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
+                ->map(fn ($table) => $table->name)
+                ->all()
+            : collect(DB::select('SHOW TABLES'))
+                ->map(fn ($table) => $table->{"Tables_in_{$database}"})
+                ->all();
 
-        foreach ($tables as $table) {
-            $tableName = $table->$tableKey;
+        foreach ($tables as $tableName) {
+            $createStatement = $driver === 'sqlite'
+                ? (DB::select("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$tableName])[0]->sql ?? null)
+                : (DB::select("SHOW CREATE TABLE `{$tableName}`")[0]->{'Create Table'} ?? null);
 
-            $createTable = DB::select("SHOW CREATE TABLE `{$tableName}`");
+            if (! $createStatement) {
+                continue;
+            }
+
             $sqlContent .= "\n-- Table structure for `{$tableName}`\n";
-            $sqlContent .= $createTable[0]->{'Create Table'}.";\n\n";
+            $sqlContent .= $createStatement.";\n\n";
 
             $rows = DB::table($tableName)->get();
 
@@ -135,31 +142,48 @@ class BackupService
 
         $extension = pathinfo($filePath, PATHINFO_EXTENSION);
 
-        if ($extension === 'sql') {
-            $sql = file_get_contents($filePath);
-
-            $sql = preg_replace_callback(
-                '/^CREATE TABLE (?:IF NOT EXISTS )?`?(\w+)`?/m',
-                function (array $match): string {
-                    $tableName = $match[1];
-                    if (in_array($tableName, ['sessions', 'personal_access_tokens', 'cache', 'cache_locks'])) {
-                        return $match[0];
-                    }
-
-                    return "DROP TABLE IF EXISTS `{$tableName}`;\n{$match[0]}";
-                },
-                $sql
-            );
-
-            $sql = preg_replace('/^INSERT INTO `(sessions|personal_access_tokens|cache|cache_locks)` VALUES .*/m', '', $sql);
-
-            DB::statement('SET FOREIGN_KEY_CHECKS=0');
-            DB::connection()->getPdo()->exec($sql);
-            DB::statement('SET FOREIGN_KEY_CHECKS=1');
-
-            return true;
+        if ($extension !== 'sql') {
+            return false;
         }
 
-        return false;
+        $sql = file_get_contents($filePath);
+
+        if ($sql === false || trim($sql) === '' || ! preg_match('/(CREATE\s+TABLE|INSERT\s+INTO|ALTER\s+TABLE|DROP\s+TABLE)/i', $sql)) {
+            return false;
+        }
+
+        // Snapshot pengaman sebelum menimpa data saat ini.
+        $this->backupDatabase();
+
+        $sql = preg_replace_callback(
+            '/^CREATE TABLE (?:IF NOT EXISTS )?`?(\w+)`?/m',
+            function (array $match): string {
+                $tableName = $match[1];
+                if (in_array($tableName, ['sessions', 'personal_access_tokens', 'cache', 'cache_locks'])) {
+                    return $match[0];
+                }
+
+                return "DROP TABLE IF EXISTS `{$tableName}`;\n{$match[0]}";
+            },
+            $sql
+        );
+
+        $sql = preg_replace('/^INSERT INTO `(sessions|personal_access_tokens|cache|cache_locks)` VALUES .*/m', '', $sql);
+
+        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
+
+        if (! $isSqlite) {
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+        }
+
+        try {
+            DB::connection()->getPdo()->exec($sql);
+        } finally {
+            if (! $isSqlite) {
+                DB::statement('SET FOREIGN_KEY_CHECKS=1');
+            }
+        }
+
+        return true;
     }
 }

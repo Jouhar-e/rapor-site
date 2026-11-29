@@ -9,27 +9,27 @@ class ClassLearnerPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('class-learner.view');
+        return $user->can('placement.view');
     }
 
     public function view(User $user, ClassLearner $classLearner): bool
     {
-        return $user->can('class-learner.view');
+        return $user->can('placement.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('class-learner.create');
+        return $user->can('placement.create');
     }
 
     public function update(User $user, ClassLearner $classLearner): bool
     {
-        return $user->can('class-learner.edit');
+        return $user->can('placement.edit');
     }
 
     public function delete(User $user, ClassLearner $classLearner): bool
     {
-        return $user->can('class-learner.delete');
+        return $user->can('placement.delete');
     }
 
     public function restore(User $user, ClassLearner $classLearner): bool

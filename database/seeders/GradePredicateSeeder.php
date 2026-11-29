@@ -9,32 +9,40 @@ class GradePredicateSeeder extends Seeder
 {
     public function run(): void
     {
-        GradePredicate::create([
-            'min_score' => 90,
-            'max_score' => 100,
-            'predicate' => 'A',
-            'description' => 'Memiliki kemampuan sangat baik dalam memahami materi.',
-        ]);
+        GradePredicate::updateOrCreate(
+            ['predicate' => 'A'],
+            [
+                'min_score' => 90,
+                'max_score' => 100,
+                'description' => 'Memiliki kemampuan sangat baik dalam memahami materi.',
+            ],
+        );
 
-        GradePredicate::create([
-            'min_score' => 75,
-            'max_score' => 89,
-            'predicate' => 'B',
-            'description' => 'Memiliki kemampuan baik dalam memahami materi.',
-        ]);
+        GradePredicate::updateOrCreate(
+            ['predicate' => 'B'],
+            [
+                'min_score' => 75,
+                'max_score' => 89,
+                'description' => 'Memiliki kemampuan baik dalam memahami materi.',
+            ],
+        );
 
-        GradePredicate::create([
-            'min_score' => 60,
-            'max_score' => 74,
-            'predicate' => 'C',
-            'description' => 'Memiliki kemampuan cukup dalam memahami materi.',
-        ]);
+        GradePredicate::updateOrCreate(
+            ['predicate' => 'C'],
+            [
+                'min_score' => 60,
+                'max_score' => 74,
+                'description' => 'Memiliki kemampuan cukup dalam memahami materi.',
+            ],
+        );
 
-        GradePredicate::create([
-            'min_score' => 0,
-            'max_score' => 59,
-            'predicate' => 'D',
-            'description' => 'Memerlukan bimbingan lebih lanjut.',
-        ]);
+        GradePredicate::updateOrCreate(
+            ['predicate' => 'D'],
+            [
+                'min_score' => 0,
+                'max_score' => 59,
+                'description' => 'Memerlukan bimbingan lebih lanjut.',
+            ],
+        );
     }
 }

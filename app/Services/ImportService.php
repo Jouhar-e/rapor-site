@@ -12,6 +12,7 @@ use App\Models\Subject;
 use App\Models\SubjectGroup;
 use App\Models\Tutor;
 use App\Models\User;
+use App\Observers\AuditLogObserver;
 use App\Services\DTOs\ImportResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +40,11 @@ class ImportService
     }
 
     public function importTutors(array $data): ImportResult
+    {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importTutorsWithoutAudit($data));
+    }
+
+    protected function importTutorsWithoutAudit(array $data): ImportResult
     {
         $imported = 0;
         $updated = 0;
@@ -111,6 +117,11 @@ class ImportService
 
     public function importLearners(array $data): ImportResult
     {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importLearnersWithoutAudit($data));
+    }
+
+    protected function importLearnersWithoutAudit(array $data): ImportResult
+    {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
@@ -171,6 +182,11 @@ class ImportService
     }
 
     public function importGrades(array $data): ImportResult
+    {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importGradesWithoutAudit($data));
+    }
+
+    protected function importGradesWithoutAudit(array $data): ImportResult
     {
         $imported = 0;
         $updated = 0;
@@ -251,6 +267,11 @@ class ImportService
 
     public function importAttendances(array $data): ImportResult
     {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importAttendancesWithoutAudit($data));
+    }
+
+    protected function importAttendancesWithoutAudit(array $data): ImportResult
+    {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
@@ -312,6 +333,11 @@ class ImportService
 
     public function importHomeroomNotes(array $data): ImportResult
     {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importHomeroomNotesWithoutAudit($data));
+    }
+
+    protected function importHomeroomNotesWithoutAudit(array $data): ImportResult
+    {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
@@ -368,6 +394,11 @@ class ImportService
     }
 
     public function importExtracurriculars(array $data): ImportResult
+    {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importExtracurricularsWithoutAudit($data));
+    }
+
+    protected function importExtracurricularsWithoutAudit(array $data): ImportResult
     {
         $imported = 0;
         $updated = 0;
@@ -443,6 +474,11 @@ class ImportService
     }
 
     public function importSubjects(array $data): ImportResult
+    {
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importSubjectsWithoutAudit($data));
+    }
+
+    protected function importSubjectsWithoutAudit(array $data): ImportResult
     {
         $imported = 0;
         $updated = 0;

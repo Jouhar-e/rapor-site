@@ -55,7 +55,7 @@ class CetakRapot extends Page implements HasTable
     {
         $user = auth()->user();
 
-        return $user->can('report.view') || $user->can('learner-report.view');
+        return $user->can('report.view');
     }
 
     public ?array $filters = [];
@@ -195,13 +195,24 @@ class CetakRapot extends Page implements HasTable
             return null;
         }
 
-        return app(ReportCardService::class)->generatePdf(
-            $record->learner_id,
-            $academicYearId,
-            $semesterId,
-            $sections,
-            $printDate,
-        );
+        try {
+            return app(ReportCardService::class)->generatePdf(
+                $record->learner_id,
+                $academicYearId,
+                $semesterId,
+                $sections,
+                $printDate,
+            );
+        } catch (\RuntimeException $exception) {
+            Notification::make()
+                ->warning()
+                ->title('Cetak rapor gagal')
+                ->body($exception->getMessage())
+                ->persistent()
+                ->send();
+
+            return null;
+        }
     }
 
     public function cetakMassal(Collection $records): mixed
@@ -233,24 +244,35 @@ class CetakRapot extends Page implements HasTable
             return null;
         }
 
-        if (count($learnerIds) === 1) {
-            $record = $records->first();
+        try {
+            if (count($learnerIds) === 1) {
+                $record = $records->first();
 
-            return app(ReportCardService::class)->generatePdf(
-                $record->learner_id,
+                return app(ReportCardService::class)->generatePdf(
+                    $record->learner_id,
+                    $academicYearId,
+                    $semesterId,
+                    $sections,
+                    $printDate,
+                );
+            }
+
+            return app(ReportCardService::class)->generateZip(
+                $learnerIds,
                 $academicYearId,
                 $semesterId,
                 $sections,
                 $printDate,
             );
-        }
+        } catch (\RuntimeException $exception) {
+            Notification::make()
+                ->warning()
+                ->title('Cetak rapor gagal')
+                ->body($exception->getMessage())
+                ->persistent()
+                ->send();
 
-        return app(ReportCardService::class)->generateZip(
-            $learnerIds,
-            $academicYearId,
-            $semesterId,
-            $sections,
-            $printDate,
-        );
+            return null;
+        }
     }
 }

@@ -69,16 +69,12 @@ class GradeService
     {
         $grade->status = 'published';
         $grade->save();
-
-        app(AuditService::class)->logPublish(Grade::class, $grade->id);
     }
 
     public function lockGrade(Grade $grade): void
     {
         $grade->status = 'locked';
         $grade->save();
-
-        app(AuditService::class)->logLock(Grade::class, $grade->id);
     }
 
     public function publishGradesForClass(int $classId, int $academicYearId, int $semesterId): int

@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportCardService
 {
-    protected string $chromePath;
+    protected ?string $chromePath = null;
 
     public function __construct()
     {
@@ -42,11 +42,7 @@ class ReportCardService
 
     public function getChromePath(): string
     {
-        if ($this->chromePath) {
-            return $this->chromePath;
-        }
-
-        return '';
+        return $this->chromePath ?? '';
     }
 
     public function setChromePath(string $path): void
@@ -72,7 +68,7 @@ class ReportCardService
             ->margins(15, 15, 15, 20)
             ->showBackground()
             ->waitUntilNetworkIdle()
-            ->setNodeBinary('C:\Program Files\nodejs\node.exe')
+            ->setNodeBinary(env('NODE_BINARY_PATH', 'C:\Program Files\nodejs\node.exe'))
             ->addChromiumArguments(['no-sandbox', 'disable-gpu']);
 
         if ($chromePath = $this->getChromePath()) {
@@ -116,7 +112,7 @@ class ReportCardService
                 ->margins(15, 15, 15, 20)
                 ->showBackground()
                 ->waitUntilNetworkIdle()
-                ->setNodeBinary('C:\Program Files\nodejs\node.exe')
+                ->setNodeBinary(env('NODE_BINARY_PATH', 'C:\Program Files\nodejs\node.exe'))
                 ->addChromiumArguments(['no-sandbox', 'disable-gpu']);
 
             if ($chromePath) {
@@ -144,11 +140,11 @@ class ReportCardService
 
     protected function loadData(int $learnerId, int $academicYearId, int $semesterId, ?string $printDate = null): array
     {
-        $school = SchoolProfile::first() ?? SchoolProfile::factory()->create([
-            'name' => 'PKBM',
-            'city' => 'Kota',
-            'province' => 'Provinsi',
-        ]);
+        $school = SchoolProfile::first();
+
+        if (! $school) {
+            throw new \RuntimeException('Profil sekolah belum dilengkapi. Silakan isi menu Profil Sekolah sebelum mencetak rapor.');
+        }
         $academicYear = AcademicYear::findOrFail($academicYearId);
         $semester = Semester::findOrFail($semesterId);
         $learner = Learner::with('program')->findOrFail($learnerId);

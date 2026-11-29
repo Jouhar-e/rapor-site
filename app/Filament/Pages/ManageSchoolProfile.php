@@ -50,7 +50,7 @@ class ManageSchoolProfile extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()->can('setting.view');
+        return auth()->user()->can('school-profile.view');
     }
 
     public ?array $data = [];
