@@ -66,17 +66,17 @@ class ReportLearners extends Page implements HasTable
         }
     }
 
-    public function form(Schema $schema): Schema
+    public function form(Schema $statechema): Schema
     {
-        return $schema
+        return $statechema
             ->components([
                 Select::make('program_id')
                     ->label('Program')
                     ->options(Program::pluck('name', 'id'))
                     ->placeholder('Semua Program')
                     ->reactive()
-                    ->afterStateUpdated(function (callable $set) {
-                        $set('class_id', null);
+                    ->afterStateUpdated(function (callable $stateet) {
+                        $stateet('class_id', null);
                         $this->resetTable();
                     }),
                 Select::make('status')
@@ -95,7 +95,7 @@ class ReportLearners extends Page implements HasTable
                     ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
                     ->placeholder('Semua')
                     ->reactive()
-                    ->afterStateUpdated(function (callable $set) {
+                    ->afterStateUpdated(function (callable $stateet) {
                         $this->resetTable();
                     }),
                 Select::make('class_id')
@@ -131,17 +131,17 @@ class ReportLearners extends Page implements HasTable
                 TextColumn::make('nisn')->label('NISN')->searchable(),
                 TextColumn::make('name')->label('Nama')->searchable(),
                 TextColumn::make('program.name')->label('Program'),
-                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($s) => $s === 'L' ? 'Laki-laki' : 'Perempuan'),
+                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn ($s) => match ($s) {
+                    ->color(fn ($state) => match ($state) {
                         'active' => 'success',
                         'alumni' => 'info',
                         'dropped' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn ($s) => ucfirst($s)),
+                    ->formatStateUsing(fn ($state) => ucfirst($state)),
             ])
             ->headerActions([
                 Action::make('exportCsv')

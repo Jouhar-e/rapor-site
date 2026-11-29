@@ -64,9 +64,9 @@ class ReportTutors extends Page implements HasTable
         }
     }
 
-    public function form(Schema $schema): Schema
+    public function form(Schema $statechema): Schema
     {
-        return $schema
+        return $statechema
             ->components([
                 Select::make('status')
                     ->label('Status')
@@ -101,14 +101,14 @@ class ReportTutors extends Page implements HasTable
             ->columns([
                 TextColumn::make('nip')->label('NIP')->searchable(),
                 TextColumn::make('name')->label('Nama')->searchable(),
-                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($s) => $s === 'L' ? 'Laki-laki' : 'Perempuan'),
+                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
                 TextColumn::make('phone')->label('Telepon'),
                 TextColumn::make('email')->label('Email'),
                 TextColumn::make('is_active')
                     ->label('Status')
                     ->badge()
-                    ->color(fn ($s) => $s ? 'success' : 'danger')
-                    ->formatStateUsing(fn ($s) => $s ? 'Aktif' : 'Nonaktif'),
+                    ->color(fn ($state) => $state ? 'success' : 'danger')
+                    ->formatStateUsing(fn ($state) => $state ? 'Aktif' : 'Nonaktif'),
             ])
             ->headerActions([
                 Action::make('exportCsv')
