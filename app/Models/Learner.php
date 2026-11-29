@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Database\Factories\LearnerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'program_id',
@@ -55,6 +57,20 @@ class Learner extends Model
     public function classLearners(): HasMany
     {
         return $this->hasMany(ClassLearner::class);
+    }
+
+    public function activeClassLearner(): HasOne
+    {
+        return $this->hasOne(ClassLearner::class)
+            ->whereHas('academicYear', fn (Builder $query) => $query
+                ->where('is_active', true)
+                ->where('is_archived', false))
+            ->latest('academic_year_id');
+    }
+
+    public function getCurrentClassAttribute(): ?Classes
+    {
+        return $this->activeClassLearner?->classes;
     }
 
     public function grades(): HasMany

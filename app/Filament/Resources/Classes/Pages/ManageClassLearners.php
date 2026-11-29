@@ -9,7 +9,6 @@ use App\Models\ClassLearner;
 use App\Models\Grade;
 use App\Models\Learner;
 use App\Models\Program;
-use App\Models\Semester;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
@@ -26,8 +25,6 @@ class ManageClassLearners extends Page
     public Classes $class;
 
     public ?int $academic_year_id = null;
-
-    public ?int $semester_id = null;
 
     public Collection $registeredLearners;
 
@@ -62,9 +59,6 @@ class ManageClassLearners extends Page
 
         $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
         $this->academic_year_id = $activeYear?->id;
-        $this->semester_id = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()?->id
-            : null;
 
         $this->loadLearners();
     }
@@ -82,7 +76,7 @@ class ManageClassLearners extends Page
             ->when($this->searchRegistered, fn ($q) => $q->whereHas('learner', fn ($q) => $q
                 ->where('name', 'like', "%{$this->searchRegistered}%")
                 ->orWhere('nis', 'like', "%{$this->searchRegistered}%")))
-            ->with(['learner', 'academicYear', 'semester'])
+            ->with(['learner', 'academicYear'])
             ->get();
 
         $regLearnerIds = $this->registeredLearners->pluck('learner_id')->filter()->values();
@@ -128,10 +122,10 @@ class ManageClassLearners extends Page
 
     public function addToClass(int $learnerId): void
     {
-        if (! $this->academic_year_id || ! $this->semester_id) {
+        if (! $this->academic_year_id) {
             Notification::make()
                 ->warning()
-                ->title('Pilih tahun ajaran dan semester terlebih dahulu')
+                ->title('Pilih tahun ajaran terlebih dahulu')
                 ->send();
 
             return;
@@ -155,7 +149,6 @@ class ManageClassLearners extends Page
             'learner_id' => $learnerId,
             'class_id' => $this->class->id,
             'academic_year_id' => $this->academic_year_id,
-            'semester_id' => $this->semester_id,
         ]);
 
         $this->selectedAvailable = [];
@@ -197,10 +190,10 @@ class ManageClassLearners extends Page
             return;
         }
 
-        if (! $this->academic_year_id || ! $this->semester_id) {
+        if (! $this->academic_year_id) {
             Notification::make()
                 ->warning()
-                ->title('Pilih tahun ajaran dan semester terlebih dahulu')
+                ->title('Pilih tahun ajaran terlebih dahulu')
                 ->send();
 
             return;
@@ -217,7 +210,6 @@ class ManageClassLearners extends Page
                     'learner_id' => $learnerId,
                     'class_id' => $this->class->id,
                     'academic_year_id' => $this->academic_year_id,
-                    'semester_id' => $this->semester_id,
                 ]);
                 $count++;
             }
@@ -278,10 +270,10 @@ class ManageClassLearners extends Page
 
     public function moveAllFiltered(): void
     {
-        if (! $this->academic_year_id || ! $this->semester_id) {
+        if (! $this->academic_year_id) {
             Notification::make()
                 ->warning()
-                ->title('Pilih tahun ajaran dan semester terlebih dahulu')
+                ->title('Pilih tahun ajaran terlebih dahulu')
                 ->send();
 
             return;
@@ -321,7 +313,6 @@ class ManageClassLearners extends Page
                     'learner_id' => $learnerId,
                     'class_id' => $this->class->id,
                     'academic_year_id' => $this->academic_year_id,
-                    'semester_id' => $this->semester_id,
                 ]);
                 $count++;
             }
@@ -422,25 +413,8 @@ class ManageClassLearners extends Page
 
     public function updatedAcademicYearId(): void
     {
-        $this->semester_id = null;
         $this->perPage = 100;
         $this->loadLearners();
-    }
-
-    public function updatedSemesterId(): void
-    {
-        $this->loadLearners();
-    }
-
-    public function getSemesterOptions(): array
-    {
-        if (! $this->academic_year_id) {
-            return [];
-        }
-
-        return Semester::where('academic_year_id', $this->academic_year_id)
-            ->pluck('name', 'id')
-            ->toArray();
     }
 
     public function getProgramOptions(): array

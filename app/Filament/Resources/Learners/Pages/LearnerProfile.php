@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Learners\Pages;
 
 use App\Filament\Resources\Learners\LearnerResource;
+use App\Models\AcademicYear;
 use App\Models\Grade;
 use App\Models\HomeroomNote;
 use App\Models\Learner;
@@ -45,7 +46,7 @@ class LearnerProfile extends Page
         $this->learner = Learner::with([
             'program',
             'classLearners.classes',
-            'classLearners.semester.academicYear',
+            'classLearners.academicYear',
         ])->findOrFail($record);
     }
 
@@ -57,6 +58,10 @@ class LearnerProfile extends Page
         )->where('is_active', true)->first();
 
         $semesterId = $this->semester_id ?? $activeSemester?->id;
+
+        $activeYearId = AcademicYear::where('is_active', true)
+            ->where('is_archived', false)
+            ->value('id');
 
         $grades = Grade::with('subject')
             ->where('learner_id', $this->learner->id)
@@ -90,8 +95,8 @@ class LearnerProfile extends Page
         )->with('academicYear')->orderByDesc('academic_year_id')->get();
 
         $currentClassLearner = $this->learner->classLearners()
-            ->with('classes', 'semester')
-            ->when($activeSemester, fn ($q) => $q->where('semester_id', $activeSemester->id))
+            ->with('classes', 'academicYear')
+            ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
             ->latest()
             ->first();
 

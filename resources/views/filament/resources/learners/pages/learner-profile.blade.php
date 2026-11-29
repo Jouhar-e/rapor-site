@@ -28,10 +28,10 @@
                         <span style="font-weight: 500;">{{ $cl->classes?->name ?? '-' }}</span>
                     </div>
                     @endif
-                    @if ($cl?->semester)
+                    @if ($cl?->academicYear)
                     <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Semester</span>
-                        <span style="font-weight: 500;">{{ $cl->semester->name }}</span>
+                        <span style="color: #6b7280;">Tahun Ajaran</span>
+                        <span style="font-weight: 500;">{{ $cl->academicYear->name }}</span>
                     </div>
                     @endif
                     <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">

@@ -27,6 +27,8 @@ class ClassLearnerResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $recordTitleAttribute = 'id';
 
     public static function getModelLabel(): string
@@ -66,10 +68,6 @@ class ClassLearnerResource extends Resource
                 ->label('Tahun Ajaran')
                 ->relationship('academicYear', 'name', fn ($query) => $query->where('is_archived', false))
                 ->placeholder('Semua Tahun Ajaran'),
-            SelectFilter::make('semester_id')
-                ->label('Semester')
-                ->relationship('semester', 'name', fn ($query) => $query->whereHas('academicYear', fn ($q) => $q->where('is_archived', false)))
-                ->placeholder('Semua Semester'),
         ])
             ->recordActions([
                 EditAction::make(),

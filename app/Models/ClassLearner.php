@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['learner_id', 'class_id', 'academic_year_id', 'semester_id'])]
+#[Fillable(['learner_id', 'class_id', 'academic_year_id'])]
 class ClassLearner extends Model
 {
     use HasAcademicYearScope;
@@ -30,10 +30,5 @@ class ClassLearner extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
-    }
-
-    public function semester(): BelongsTo
-    {
-        return $this->belongsTo(Semester::class);
     }
 }

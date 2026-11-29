@@ -15,17 +15,6 @@
                     @endforeach
                 </select>
             </div>
-            <div>
-                <label
-                    style="display: block; font-size: 0.875rem; font-weight: 500; color: #374151; margin-bottom: 0.25rem;">Semester</label>
-                <select wire:model.live="semester_id"
-                    style="display: block; width: 100%; border-radius: 0.5rem; border: 1px solid #d1d5db; padding: 0.5rem; font-size: 0.875rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); outline: none;">
-                    <option value="">-- Pilih --</option>
-                    @foreach ($this->getSemesterOptions() as $id => $name)
-                        <option value="{{ $id }}">{{ $name }}</option>
-                    @endforeach
-                </select>
-            </div>
         </div>
     </x-filament::section>
 
@@ -133,10 +122,6 @@
                             <p style="font-size: 0.75rem; color: #6b7280; margin: 0;">NIS: {{ $item->learner->nis }}
                             </p>
                         </div>
-                        <span
-                            style="flex-shrink: 0; font-size: 0.65rem; color: #9ca3af; text-align: right; line-height: 1.2;">
-                            {{ $item->semester?->name }}
-                        </span>
                         @if (!$isLocked)
                             <button class="sortable-ignore" wire:click="removeFromClass({{ $item->id }})"
                                 wire:confirm="Keluarkan {{ $item->learner->name }} dari kelas?"

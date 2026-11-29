@@ -22,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
@@ -151,17 +152,17 @@ class LearnerResource extends Resource
     {
         return $table
             ->recordTitleAttribute('name')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with([
+                'activeClassLearner.classes',
+                'activeClassLearner.academicYear',
+            ]))
             ->columns([
                 TextColumn::make('kelas')
                     ->label('Kelas')
-                    ->getStateUsing(function (Model $record): string {
-                        return $record->classLearners->first()?->classes?->name ?? '-';
-                    }),
+                    ->getStateUsing(fn (Model $record): string => $record->currentClass?->name ?? '-'),
                 TextColumn::make('tahun_ajaran')
                     ->label('Tahun Ajaran')
-                    ->getStateUsing(function (Model $record): string {
-                        return $record->classLearners->first()?->academicYear?->name ?? '-';
-                    }),
+                    ->getStateUsing(fn (Model $record): string => $record->activeClassLearner?->academicYear?->name ?? '-'),
                 TextColumn::make('nis')
                     ->label('NIS')
                     ->searchable(),
