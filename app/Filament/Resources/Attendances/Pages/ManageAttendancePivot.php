@@ -33,6 +33,8 @@ class ManageAttendancePivot extends Page implements HasTable
 
     protected static ?string $title = 'Rekap Presensi';
 
+    public ?int $class_id = null;
+
     public ?int $academic_year_id = null;
 
     public ?int $semester_id = null;
@@ -65,7 +67,9 @@ class ManageAttendancePivot extends Page implements HasTable
         $user = Filament::auth()->user();
 
         $classIds = [];
-        if ($user->hasRole('admin')) {
+        if ($this->class_id) {
+            $classIds = [$this->class_id];
+        } elseif ($user->hasRole('admin')) {
             $classIds = Classes::pluck('id')->toArray();
         } else {
             $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
@@ -115,29 +119,56 @@ class ManageAttendancePivot extends Page implements HasTable
             ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
             : null;
         $this->semester_id = $activeSemester?->id;
+
+        $user = Filament::auth()->user();
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+        if ($homeroomClassIds->count() === 1) {
+            $this->class_id = $homeroomClassIds->first();
+        } elseif ($user->hasRole('admin')) {
+            $this->class_id = null;
+        }
     }
 
     public function filterForm(Schema $schema): Schema
     {
+        $user = Filament::auth()->user();
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+        $components = [];
+
+        if ($homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
+            $classOptions = $homeroomClassIds->isNotEmpty()
+                ? Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')
+                : Classes::pluck('name', 'id');
+
+            $components[] = Select::make('class_id')
+                ->label('Kelas')
+                ->options($classOptions)
+                ->placeholder('Semua Kelas')
+                ->live()
+                ->afterStateUpdated(fn () => $this->updatedClassId());
+        }
+
+        $components[] = Select::make('academic_year_id')
+            ->label('Tahun Ajaran')
+            ->options(fn () => AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+            ->placeholder('Semua Tahun Ajaran')
+            ->live()
+            ->afterStateUpdated(fn () => $this->updatedAcademicYearId());
+
+        $components[] = Select::make('semester_id')
+            ->label('Semester')
+            ->options(fn () => $this->academic_year_id
+                ? Semester::where('academic_year_id', $this->academic_year_id)->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
+                : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
+            )
+            ->placeholder('Semua Semester')
+            ->live()
+            ->afterStateUpdated(fn () => $this->updatedSemesterId());
+
         return $schema
             ->columns(['default' => 1, 'md' => 4])
-            ->components([
-                Select::make('academic_year_id')
-                    ->label('Tahun Ajaran')
-                    ->options(fn () => AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
-                    ->placeholder('Semua Tahun Ajaran')
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->updatedAcademicYearId()),
-                Select::make('semester_id')
-                    ->label('Semester')
-                    ->options(fn () => $this->academic_year_id
-                        ? Semester::where('academic_year_id', $this->academic_year_id)->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
-                        : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
-                    )
-                    ->placeholder('Semua Semester')
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->updatedSemesterId()),
-            ]);
+            ->components($components);
     }
 
     public function table(Table $table): Table
@@ -189,7 +220,15 @@ class ManageAttendancePivot extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         $user = Filament::auth()->user();
-        $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+        $classIds = [];
+        if ($this->class_id) {
+            $classIds = [$this->class_id];
+        } elseif ($user->hasRole('admin')) {
+            $classIds = Classes::pluck('id')->toArray();
+        } else {
+            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
+        }
 
         $query = Attendance::query()
             ->select([
@@ -207,11 +246,11 @@ class ManageAttendancePivot extends Page implements HasTable
             ->when($this->academic_year_id, fn ($q, $v) => $q->where('a.academic_year_id', $v))
             ->when($this->semester_id, fn ($q, $v) => $q->where('a.semester_id', $v));
 
-        if ($classIds->isEmpty() && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user->hasRole('admin')) {
             return $query->whereRaw('0 = 1');
         }
 
-        return $query->when($classIds->isNotEmpty(), function ($q) use ($classIds) {
+        return $query->when(! empty($classIds), function ($q) use ($classIds) {
             $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
             $q->whereIn('a.learner_id', $learnerIds);
         });
@@ -233,6 +272,11 @@ class ManageAttendancePivot extends Page implements HasTable
     }
 
     public function updatedSemesterId(): void
+    {
+        $this->resetTable();
+    }
+
+    public function updatedClassId(): void
     {
         $this->resetTable();
     }
