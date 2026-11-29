@@ -6,6 +6,7 @@ use App\Filament\Resources\Classes\ClassesResource;
 use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\HomeroomTeacher;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -46,9 +47,8 @@ class ManageClassHomeroomTeachers extends Page implements HasTable
         return [
             Select::make('user_id')
                 ->label('Pengguna')
-                ->relationship('user', 'name')
+                ->options(fn () => User::query()->orderBy('name')->pluck('name', 'id'))
                 ->searchable()
-                ->preload()
                 ->required(),
             Select::make('academic_year_id')
                 ->label('Tahun Ajaran')
