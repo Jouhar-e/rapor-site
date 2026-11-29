@@ -94,7 +94,7 @@ class ImportTutor extends Page implements HasTable
         $headers = array_map('strval', array_map('trim', $rows[0]));
         array_shift($rows);
 
-        $required = ['nip', 'name', 'email'];
+        $required = ['name', 'email'];
         $missing = array_diff($required, $headers);
         if (! empty($missing)) {
             $this->addError('data.file', 'Kolom wajib tidak ditemukan: '.implode(', ', $missing));
@@ -138,7 +138,7 @@ class ImportTutor extends Page implements HasTable
         $mapped = [];
         foreach ($records as $row) {
             $mapped[] = [
-                'nip' => $row['nip'] ?? '',
+                'nip' => filled($row['nip'] ?? null) ? trim((string) $row['nip']) : null,
                 'name' => $row['name'] ?? '',
                 'gender' => $row['gender'] ?? 'L',
                 'birth_place' => $row['birth_place'] ?? '',

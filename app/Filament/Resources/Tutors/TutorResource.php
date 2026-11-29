@@ -74,7 +74,6 @@ class TutorResource extends Resource
                     ->columns(2)
                     ->schema([
                         TextInput::make('nip')
-                            ->required()
                             ->maxLength(255),
                         TextInput::make('name')
                             ->required()

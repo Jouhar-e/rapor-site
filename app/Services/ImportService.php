@@ -226,12 +226,21 @@ class ImportService
                 continue;
             }
 
+            $nip = filled($row['nip'] ?? null) ? trim((string) $row['nip']) : null;
+
             $tutor = $this->tutor
                 ->where('email', $row['email'])
                 ->first();
 
             if ($tutor) {
                 $updateData = collect($row)->except('password')->toArray();
+
+                if ($nip !== null) {
+                    $updateData['nip'] = $nip;
+                } else {
+                    unset($updateData['nip']);
+                }
+
                 $updateData['birth_date'] = ! empty($updateData['birth_date']) ? $updateData['birth_date'] : null;
                 $tutor->update($updateData);
                 $tutor->user->update([
@@ -254,7 +263,7 @@ class ImportService
 
                 $this->tutor->create([
                     'user_id' => $user->id,
-                    'nip' => $row['nip'],
+                    'nip' => $nip,
                     'name' => $row['name'],
                     'gender' => $row['gender'] ?? 'L',
                     'birth_place' => $row['birth_place'] ?? '',
@@ -755,7 +764,7 @@ class ImportService
 
         $rules = match ($type) {
             'tutor' => [
-                'nip' => 'required|string',
+                'nip' => 'string',
                 'name' => 'required|string',
                 'email' => 'required|email',
                 'password' => 'string',
