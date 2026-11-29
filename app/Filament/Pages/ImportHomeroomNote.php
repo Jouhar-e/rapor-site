@@ -156,6 +156,8 @@ class ImportHomeroomNote extends Page implements HasTable
             'import_homeroom_note_semester_id' => $state['semester_id'],
         ]);
 
+        $this->columnMap = array_combine($headers, $headers);
+
         $this->step = 2;
     }
 

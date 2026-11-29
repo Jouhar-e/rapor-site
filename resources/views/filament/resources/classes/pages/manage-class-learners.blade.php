@@ -1,286 +1,218 @@
 <x-filament-panels::page>
-    <x-filament::section icon="heroicon-o-book-open" heading="Atur Peserta Didik - {{ $class->name }}"
-        description="Drag & drop untuk mendaftarkan atau mengeluarkan peserta didik." class="mb-6">
-        <div
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 0.5rem;">
-            <div>
-                <label
-                    style="display: block; font-size: 0.875rem; font-weight: 500; color: #374151; margin-bottom: 0.25rem;">Tahun
-                    Ajaran</label>
-                <select wire:model.live="academic_year_id"
-                    style="display: block; width: 100%; border-radius: 0.5rem; border: 1px solid #d1d5db; padding: 0.5rem; font-size: 0.875rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); outline: none;">
-                    <option value="">-- Pilih --</option>
-                    @foreach (\App\Models\AcademicYear::where('is_archived', false)->get() as $ay)
+    <x-filament::section icon="heroicon-o-funnel" heading="Atur Peserta Didik - {{ $class->name }}"
+        description="Seret peserta didik antar panel atau gunakan pilihan massal." class="mb-6">
+        <div class="space-y-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Tahun Ajaran</span>
+            <x-filament::input.wrapper>
+                <x-filament::input.select wire:model.live="academic_year_id">
+                    <option value="">-- Pilih Tahun Ajaran --</option>
+                    @foreach ($academicYears as $ay)
                         <option value="{{ $ay->id }}">{{ $ay->name }}</option>
                     @endforeach
-                </select>
-            </div>
+                </x-filament::input.select>
+            </x-filament::input.wrapper>
         </div>
     </x-filament::section>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; align-items: stretch;"
-        x-data="sortableLists()" x-init="initSortable">
+    <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2" x-data="sortableLists()" x-init="initSortable">
+        <x-filament::section class="h-full" icon="heroicon-o-check-circle" heading="Terdaftar di Kelas">
+            <x-slot name="afterHeader">
+                <x-filament::badge color="success" size="sm">{{ $this->getClassCount() }} / {{ $classCapacity }}</x-filament::badge>
+            </x-slot>
 
-        {{-- LEFT: TERDAFTAR --}}
-        <div
-            style="background: #fff; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); border: 1px solid #e5e7eb; display: flex; flex-direction: column; height: 100%;">
-            <div
-                style="padding: 1rem 1.25rem; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <x-filament::icon alias="heroicon-o-check-circle"
-                        style="width: 1.25rem; height: 1.25rem; color: #16a34a;" />
-                    <h3 style="font-size: 1rem; font-weight: 600; color: #111827; margin: 0;">Terdaftar di Kelas</h3>
+            @php
+                $capPct = min($this->getCapacityPercent(), 100);
+                $capBarClass = match ($this->getCapacityColor()) {
+                    'danger' => 'bg-danger-500',
+                    'warning' => 'bg-warning-500',
+                    default => 'bg-success-500',
+                };
+            @endphp
+
+            <div class="mb-4 flex items-center gap-3">
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+                    <div class="h-full rounded-full {{ $capBarClass }} transition-[width] duration-300"
+                        style="width: {{ $capPct }}%"></div>
                 </div>
-                <span
-                    style="display: inline-flex; align-items: center; justify-content: center; padding: 0.125rem 0.625rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; background-color: #dcfce7; color: #15803d;">
-                    {{ $this->getClassCount() }} / {{ $classCapacity }}
-                </span>
+                <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $this->getCapacityPercent() }}%</span>
             </div>
 
-            {{-- Capacity Bar --}}
-            <div style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6;">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div
-                        style="flex: 1; height: 0.5rem; background-color: #e5e7eb; border-radius: 9999px; overflow: hidden;">
-                        @php $capPct = min($this->getCapacityPercent(), 100); @endphp
-                        <div
-                            style="height: 100%; width: {{ $capPct }}%; border-radius: 9999px; transition: width 0.3s; background-color:
-                                @if ($capPct >= 100) #ef4444
-                                @elseif($capPct >= 80) #f59e0b
-                                @else #22c55e @endif;">
-                        </div>
-                    </div>
-                    <span style="font-size: 0.75rem; color: #6b7280; white-space: nowrap;">
-                        @php $displayCapPct = $this->getCapacityPercent(); @endphp
-                        {{ $displayCapPct }}%
-                    </span>
-                </div>
-            </div>
+            <x-filament::input.wrapper class="mb-4" prefix-icon="heroicon-o-magnifying-glass">
+                <x-filament::input wire:model.live.debounce.300ms="searchRegistered" type="search"
+                    placeholder="Cari terdaftar..." />
+            </x-filament::input.wrapper>
 
-            {{-- Search --}}
-            <div style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6;">
-                <div style="position: relative;">
-                    <x-filament::icon alias="heroicon-o-magnifying-glass"
-                        style="position: absolute; left: 0.625rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #9ca3af;" />
-                    <input wire:model.live.debounce.300ms="searchRegistered" type="text"
-                        placeholder="Cari terdaftar..."
-                        style="display: block; width: 100%; padding: 0.5rem 0.5rem 0.5rem 2rem; border-radius: 0.375rem; border: 1px solid #d1d5db; font-size: 0.8rem; outline: none; box-sizing: border-box;">
-                </div>
-            </div>
-
-            {{-- Bulk actions --}}
             @if (count($selectedRegistered) > 0)
                 <div
-                    style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; gap: 0.5rem; background: #fef2f2;">
-                    <span style="font-size: 0.75rem; color: #991b1b; font-weight: 500;">{{ count($selectedRegistered) }}
-                        terpilih</span>
-                    <button wire:click="removeMultipleFromClass"
-                        wire:confirm="Keluarkan {{ count($selectedRegistered) }} peserta terpilih?"
-                        style="margin-left: auto; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem; border: 1px solid #fca5a5; background: #fff; color: #dc2626; cursor: pointer;">
+                    class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-danger-50/80 p-3 ring-1 ring-danger-200/70 dark:bg-danger-950/50 dark:ring-danger-800/50">
+                    <x-filament::badge color="danger" size="sm">{{ count($selectedRegistered) }} terpilih</x-filament::badge>
+                    <x-filament::button size="xs" color="danger" wire:click="removeMultipleFromClass"
+                        wire:confirm="Keluarkan {{ count($selectedRegistered) }} peserta terpilih?" class="ms-auto">
                         Keluarkan Terpilih
-                    </button>
-                    <button wire:click="clearClass"
-                        wire:confirm="Kosongkan semua peserta dari kelas ini (kecuali yang sudah memiliki nilai)?"
-                        style="font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem; border: 1px solid #fca5a5; background: #fff; color: #dc2626; cursor: pointer;">
+                    </x-filament::button>
+                    <x-filament::button size="xs" color="danger" outlined wire:click="clearClass"
+                        wire:confirm="Kosongkan semua peserta dari kelas ini (kecuali yang sudah memiliki nilai)?">
                         Kosongkan Kelas
-                    </button>
+                    </x-filament::button>
                 </div>
             @endif
 
             <div wire:key="registered-{{ $class->id }}" x-ref="registeredList"
-                style="padding: 0.75rem; min-height: 420px; max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; flex: 1; gap: 0.375rem; background-color: #f8fafc; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem;">
-                {{-- Select All --}}
-                <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem;">
-                    <label class="sortable-ignore"
-                        style="display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: #6b7280; cursor: pointer;">
-                        <input type="checkbox" class="sortable-ignore" wire:click="selectAllRegistered"
-                            @if (count($selectedRegistered) === count($registeredLearners) && count($registeredLearners) > 0) checked @endif style="accent-color: #2563eb;">
-                        Pilih Semua
-                    </label>
-                </div>
-                @forelse($registeredLearners as $item)
-                    @php $isLocked = in_array($item->learner_id, $lockedLearnerIds); @endphp
+                class="flex min-h-[26rem] max-h-[37.5rem] flex-col gap-1.5 overflow-y-auto rounded-lg bg-gray-50/80 p-3 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                <label class="flex items-center gap-2 px-1 text-xs text-gray-500 dark:text-gray-400">
+                    <x-filament::input.checkbox class="sortable-ignore" wire:click="selectAllRegistered"
+                        @checked(count($selectedRegistered) === count($registeredLearners) && $registeredLearners->isNotEmpty()) />
+                    Pilih Semua
+                </label>
+
+                @forelse ($registeredLearners as $item)
+                    @php $isLocked = in_array($item->learner_id, $lockedLearnerIds, true); @endphp
                     <div wire:key="cl-{{ $item->id }}" data-clid="{{ $item->id }}"
                         data-lid="{{ $item->learner_id }}"
-                        style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background-color: {{ $isLocked ? '#fef2f2' : '#eff6ff' }}; border: 1px solid {{ $isLocked ? '#fecaca' : '#bfdbfe' }}; border-radius: 0.5rem; cursor: {{ $isLocked ? 'default' : 'grab' }}; opacity: {{ $isLocked ? '0.8' : '1' }};">
-                        <input type="checkbox" class="sortable-ignore" wire:model.live="selectedRegistered"
-                            value="{{ $item->id }}" style="flex-shrink: 0; accent-color: #2563eb;">
-                        <x-filament::icon alias="heroicon-o-grip-vertical"
-                            style="width: 1rem; height: 1rem; color: {{ $isLocked ? '#fca5a5' : '#60a5fa' }}; flex-shrink: 0;" />
-                        <div style="flex: 1; overflow: hidden;">
-                            <div style="display: flex; align-items: center; gap: 0.375rem;">
-                                <p
-                                    style="font-size: 0.875rem; font-weight: 600; color: #111827; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        @class([
+                            'flex items-center gap-3 rounded-lg p-3 ring-1',
+                            'bg-danger-50/80 ring-danger-200/70 dark:bg-danger-950/50 dark:ring-danger-800/50' => $isLocked,
+                            'bg-white ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10' => ! $isLocked,
+                        ])>
+                        <x-filament::input.checkbox class="sortable-ignore shrink-0" wire:model.live="selectedRegistered"
+                            value="{{ $item->id }}" />
+                        <x-filament::icon icon="heroicon-o-grip-vertical"
+                            class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <p class="truncate text-sm font-semibold text-gray-950 dark:text-white">
                                     {{ $item->learner->name }}
                                 </p>
                                 @if ($isLocked)
-                                    <x-filament::icon alias="heroicon-o-lock-closed"
-                                        style="width: 0.875rem; height: 0.875rem; color: #ef4444; flex-shrink: 0;"
-                                        title="Memiliki data nilai" />
+                                    <x-filament::badge color="danger" size="xs" icon="heroicon-o-lock-closed">
+                                        Memiliki nilai
+                                    </x-filament::badge>
                                 @endif
                             </div>
-                            <p style="font-size: 0.75rem; color: #6b7280; margin: 0;">NIS: {{ $item->learner->nis }}
-                            </p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">NIS: {{ $item->learner->nis }}</p>
                         </div>
-                        @if (!$isLocked)
-                            <button class="sortable-ignore" wire:click="removeFromClass({{ $item->id }})"
+                        @if (! $isLocked)
+                            <button type="button" class="sortable-ignore shrink-0 rounded-md p-1 text-danger-500 transition hover:bg-danger-50 dark:text-danger-400 dark:hover:bg-danger-950/50"
+                                wire:click="removeFromClass({{ $item->id }})"
                                 wire:confirm="Keluarkan {{ $item->learner->name }} dari kelas?"
-                                style="flex-shrink: 0; border: none; background: none; padding: 0.125rem; cursor: pointer; color: #ef4444;"
                                 title="Keluarkan">
-                                <x-filament::icon alias="heroicon-o-x-mark" style="width: 1rem; height: 1rem;" />
+                                <x-filament::icon icon="heroicon-o-x-mark" class="h-4 w-4" />
                             </button>
                         @endif
                     </div>
                 @empty
-                    <div wire:key="empty-registered"
-                        style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; height: 100%; min-height: 16rem; color: #9ca3af;">
-                        <x-filament::icon alias="heroicon-o-users"
-                            style="width: 2.5rem; height: 2.5rem; margin-bottom: 0.5rem;" />
-                        <p style="font-size: 0.875rem; margin: 0;">Belum ada peserta didik</p>
-                        <p style="font-size: 0.75rem; margin: 0.25rem 0 0;">Seret dari panel kanan atau gunakan tombol
-                        </p>
+                    <div class="flex min-h-64 flex-1 flex-col items-center justify-center text-gray-400 dark:text-gray-500">
+                        <x-filament::icon icon="heroicon-o-users" class="mb-2 h-10 w-10" />
+                        <p class="text-sm">Belum ada peserta didik</p>
+                        <p class="text-xs">Seret dari panel kanan atau gunakan tombol</p>
                     </div>
                 @endforelse
             </div>
-        </div>
+        </x-filament::section>
 
-        {{-- RIGHT: SEMUA PESERTA --}}
-        <div
-            style="background: #fff; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); border: 1px solid #e5e7eb; display: flex; flex-direction: column; height: 100%;">
-            <div
-                style="padding: 1rem 1.25rem; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <x-filament::icon alias="heroicon-o-users"
-                        style="width: 1.25rem; height: 1.25rem; color: #6b7280;" />
-                    <h3 style="font-size: 1rem; font-weight: 600; color: #111827; margin: 0;">Semua Peserta Didik</h3>
-                </div>
-                <span
-                    style="display: inline-flex; align-items: center; justify-content: center; padding: 0.125rem 0.625rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; background-color: #f3f4f6; color: #4b5563;">
-                    {{ $unregisteredLearners->count() }}
-                </span>
+        <x-filament::section class="h-full" icon="heroicon-o-users" heading="Semua Peserta Didik">
+            <x-slot name="afterHeader">
+                <x-filament::badge color="gray" size="sm">{{ $unregisteredLearners->count() }}</x-filament::badge>
+            </x-slot>
+
+            <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="filterProgram">
+                        <option value="">Semua Program</option>
+                        @foreach ($programOptions as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="filterGender">
+                        <option value="">Semua Gender</option>
+                        <option value="L">Laki-laki</option>
+                        <option value="P">Perempuan</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
             </div>
 
-            {{-- Filters --}}
-            <div
-                style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                <select wire:model.live="filterProgram"
-                    style="width: 100%; border-radius: 0.375rem; border: 1px solid #d1d5db; padding: 0.375rem 0.5rem; font-size: 0.8rem; outline: none;">
-                    <option value="">Semua Program</option>
-                    @foreach ($this->getProgramOptions() as $id => $name)
-                        <option value="{{ $id }}">{{ $name }}</option>
-                    @endforeach
-                </select>
-                <select wire:model.live="filterGender"
-                    style="width: 100%; border-radius: 0.375rem; border: 1px solid #d1d5db; padding: 0.375rem 0.5rem; font-size: 0.8rem; outline: none;">
-                    <option value="">Semua Gender</option>
-                    <option value="L">Laki-laki</option>
-                    <option value="P">Perempuan</option>
-                </select>
-            </div>
+            <x-filament::input.wrapper class="mb-4" prefix-icon="heroicon-o-magnifying-glass">
+                <x-filament::input wire:model.live.debounce.300ms="searchAvailable" type="search"
+                    placeholder="Cari nama atau NIS..." />
+            </x-filament::input.wrapper>
 
-            {{-- Search --}}
-            <div style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6;">
-                <div style="position: relative;">
-                    <x-filament::icon alias="heroicon-o-magnifying-glass"
-                        style="position: absolute; left: 0.625rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #9ca3af;" />
-                    <input wire:model.live.debounce.300ms="searchAvailable" type="text"
-                        placeholder="Cari nama atau NIS..."
-                        style="display: block; width: 100%; padding: 0.5rem 0.5rem 0.5rem 2rem; border-radius: 0.375rem; border: 1px solid #d1d5db; font-size: 0.8rem; outline: none; box-sizing: border-box;">
-                </div>
-            </div>
-
-            {{-- Bulk actions --}}
             @if (count($selectedAvailable) > 0)
                 <div
-                    style="padding: 0.5rem 1.25rem; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; gap: 0.5rem; background: #f0fdf4;">
-                    <span
-                        style="font-size: 0.75rem; color: #166534; font-weight: 500;">{{ count($selectedAvailable) }}
-                        terpilih</span>
-                    <button wire:click="addMultipleToClass"
-                        style="margin-left: auto; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem; border: 1px solid #86efac; background: #fff; color: #16a34a; cursor: pointer;">
+                    class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-success-50/80 p-3 ring-1 ring-success-200/70 dark:bg-success-950/50 dark:ring-success-800/50">
+                    <x-filament::badge color="success" size="sm">{{ count($selectedAvailable) }} terpilih</x-filament::badge>
+                    <x-filament::button size="xs" color="success" wire:click="addMultipleToClass" class="ms-auto">
                         Pindahkan Terpilih
-                    </button>
+                    </x-filament::button>
                 </div>
             @endif
 
             <div wire:key="available-{{ $class->id }}" x-ref="availableList"
-                style="padding: 0.75rem; min-height: 420px; max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; flex: 1; gap: 0.375rem; background-color: #f8fafc; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem;">
-                {{-- Select All --}}
-                <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem;">
-                    <label class="sortable-ignore"
-                        style="display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: #6b7280; cursor: pointer;">
-                        <input type="checkbox" class="sortable-ignore" wire:click="selectAllAvailable"
-                            @if (count($selectedAvailable) === count($unregisteredLearners) && count($unregisteredLearners) > 0) checked @endif style="accent-color: #2563eb;">
+                class="flex min-h-[26rem] max-h-[37.5rem] flex-col gap-1.5 overflow-y-auto rounded-lg bg-gray-50/80 p-3 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                <div class="flex flex-wrap items-center gap-2 px-1">
+                    <label class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <x-filament::input.checkbox class="sortable-ignore" wire:click="selectAllAvailable"
+                            @checked(count($selectedAvailable) === count($unregisteredLearners) && $unregisteredLearners->isNotEmpty()) />
                         Pilih Semua
                     </label>
-                    <button class="sortable-ignore" wire:click="moveAllFiltered"
-                        wire:confirm="Pindahkan semua peserta yang cocok dengan filter ke kelas ini?"
-                        style="margin-left: auto; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem; border: 1px solid #d1d5db; background: #fff; color: #374151; cursor: pointer;">
+                    <x-filament::button size="xs" color="gray" outlined class="sortable-ignore ms-auto"
+                        wire:click="moveAllFiltered"
+                        wire:confirm="Pindahkan semua peserta yang cocok dengan filter ke kelas ini?">
                         Pindahkan Semua Filter
-                    </button>
+                    </x-filament::button>
                 </div>
-                @forelse($unregisteredLearners as $learner)
+
+                @forelse ($unregisteredLearners as $learner)
                     @php $prevClass = $previousClassMap[$learner->id] ?? '-'; @endphp
                     <div wire:key="l-{{ $learner->id }}" data-lid="{{ $learner->id }}"
-                        style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.5rem; cursor: grab;">
-                        <input type="checkbox" class="sortable-ignore" wire:model.live="selectedAvailable"
-                            value="{{ $learner->id }}" style="flex-shrink: 0; accent-color: #2563eb;">
-                        <x-filament::icon alias="heroicon-o-grip-vertical"
-                            style="width: 1rem; height: 1rem; color: #9ca3af; flex-shrink: 0;" />
-                        <div style="flex: 1; overflow: hidden;">
-                            <p
-                                style="font-size: 0.875rem; font-weight: 600; color: #111827; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                {{ $learner->name }}
-                            </p>
-                            <div
-                                style="display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; margin-top: 0.125rem;">
-                                <span style="font-size: 0.7rem; color: #6b7280;">NIS: {{ $learner->nis }}</span>
-                                <span
-                                    style="font-size: 0.65rem; padding: 0.063rem 0.375rem; border-radius: 9999px; background: #e0e7ff; color: #4338ca;">
+                        class="flex items-center gap-3 rounded-lg bg-white p-3 ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+                        <x-filament::input.checkbox class="sortable-ignore shrink-0" wire:model.live="selectedAvailable"
+                            value="{{ $learner->id }}" />
+                        <x-filament::icon icon="heroicon-o-grip-vertical"
+                            class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ $learner->name }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                <span class="text-xs text-gray-500 dark:text-gray-400">NIS: {{ $learner->nis }}</span>
+                                <x-filament::badge color="gray" size="xs">
                                     {{ $learner->gender === 'L' ? 'L' : 'P' }}
-                                </span>
+                                </x-filament::badge>
                                 @if ($learner->program)
-                                    <span
-                                        style="font-size: 0.65rem; padding: 0.063rem 0.375rem; border-radius: 9999px; background: #dbeafe; color: #1d4ed8;">
+                                    <x-filament::badge color="info" size="xs">
                                         {{ $learner->program->code ?? $learner->program->name }}
-                                    </span>
+                                    </x-filament::badge>
                                 @endif
                                 @if ($prevClass !== '-')
-                                    <span
-                                        style="font-size: 0.65rem; padding: 0.063rem 0.375rem; border-radius: 9999px; background: #f3f4f6; color: #6b7280;">
+                                    <x-filament::badge color="gray" size="xs">
                                         Sebelumnya: {{ str($prevClass)->limit(20) }}
-                                    </span>
+                                    </x-filament::badge>
                                 @endif
                             </div>
                         </div>
                     </div>
                 @empty
-                    <div wire:key="empty-available"
-                        style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; height: 100%; min-height: 16rem; color: #9ca3af;">
-                        <x-filament::icon alias="heroicon-o-check-circle"
-                            style="width: 2.5rem; height: 2.5rem; margin-bottom: 0.5rem;" />
-                        <p style="font-size: 0.875rem; margin: 0;">Semua peserta sudah terdaftar</p>
-                        <p style="font-size: 0.75rem; margin: 0.25rem 0 0;">Atur ulang filter untuk mencari peserta
-                            lain
-                        </p>
+                    <div class="flex min-h-64 flex-1 flex-col items-center justify-center text-gray-400 dark:text-gray-500">
+                        <x-filament::icon icon="heroicon-o-check-circle" class="mb-2 h-10 w-10" />
+                        <p class="text-sm">Semua peserta sudah terdaftar</p>
+                        <p class="text-xs">Atur ulang filter untuk mencari peserta lain</p>
                     </div>
                 @endforelse
 
-                {{-- Load More --}}
                 @if ($hasMoreAvailable)
-                    <div class="sortable-ignore" style="padding: 0.5rem; text-align: center;">
-                        <button class="sortable-ignore" wire:click="loadMore" wire:loading.attr="disabled"
-                            style="width: 100%; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #d1d5db; background: #fff; color: #374151; font-size: 0.8rem; cursor: pointer;">
+                    <div class="sortable-ignore px-1 pb-1 pt-2 text-center">
+                        <x-filament::button size="sm" color="gray" outlined wire:click="loadMore"
+                            wire:loading.attr="disabled">
                             <span wire:loading.remove>Muat Lebih Banyak</span>
                             <span wire:loading>Memuat...</span>
-                        </button>
+                        </x-filament::button>
                     </div>
                 @endif
             </div>
-        </div>
+        </x-filament::section>
     </div>
 
-    @push('scripts')
+    @pushOnce('scripts')
         <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
         <script>
             function sortableLists() {
@@ -291,6 +223,7 @@
 
                     initSortable() {
                         this.destroySortable();
+
                         const self = this;
                         const options = {
                             group: {
@@ -301,13 +234,17 @@
                             animation: 200,
                             filter: '.sortable-ignore',
                             onEnd(evt) {
-                                if (self.isLoading) return;
-                                if (evt.from === evt.to) return;
+                                if (self.isLoading || evt.from === evt.to) {
+                                    return;
+                                }
 
                                 const clid = evt.item.dataset.clid;
                                 const lid = evt.item.dataset.lid;
 
-                                if (!clid && !lid) return;
+                                if (!clid && !lid) {
+                                    return;
+                                }
+
                                 self.isLoading = true;
 
                                 if (clid) {
@@ -326,14 +263,14 @@
                             },
                         };
 
-                        const rl = this.$refs.registeredList;
-                        const al = this.$refs.availableList;
+                        const registeredList = this.$refs.registeredList;
+                        const availableList = this.$refs.availableList;
 
-                        if (rl) {
-                            this.registeredSortable = new Sortable(rl, options);
+                        if (registeredList) {
+                            this.registeredSortable = new Sortable(registeredList, options);
                         }
-                        if (al) {
-                            this.availableSortable = new Sortable(al, options);
+                        if (availableList) {
+                            this.availableSortable = new Sortable(availableList, options);
                         }
                     },
 
@@ -353,7 +290,7 @@
             document.addEventListener('livewire:init', () => {
                 Livewire.hook('morphed', () => {
                     setTimeout(() => {
-                        document.querySelectorAll('[x-data="sortableLists()"]').forEach(el => {
+                        document.querySelectorAll('[x-data="sortableLists()"]').forEach((el) => {
                             if (typeof el.__x !== 'undefined') {
                                 el.__x.$data.destroySortable();
                                 el.__x.$data.initSortable();
@@ -363,5 +300,5 @@
                 });
             });
         </script>
-    @endpush
+    @endpushOnce
 </x-filament-panels::page>

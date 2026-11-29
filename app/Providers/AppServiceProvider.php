@@ -24,8 +24,11 @@ use App\Models\Tutor;
 use App\Models\User;
 use App\Observers\AuditLogObserver;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\View as ViewInstance;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -45,6 +48,44 @@ class AppServiceProvider extends ServiceProvider
             }
         } catch (\Throwable) {
         }
+
+        View::composer('filament.logo', function (ViewInstance $view): void {
+            try {
+                $school = once(fn (): ?SchoolProfile => SchoolProfile::first());
+                $logoBase64 = null;
+
+                if (filled($school?->logo)) {
+                    foreach (['public', 'local'] as $disk) {
+                        if (! config("filesystems.disks.{$disk}")) {
+                            continue;
+                        }
+
+                        try {
+                            if (! Storage::disk($disk)->exists($school->logo)) {
+                                continue;
+                            }
+
+                            $mime = Storage::disk($disk)->mimeType($school->logo) ?? 'image/png';
+                            $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($school->logo));
+                        } catch (\Throwable) {
+                            continue;
+                        }
+
+                        break;
+                    }
+                }
+
+                $view->with([
+                    'school' => $school,
+                    'logoBase64' => $logoBase64,
+                ]);
+            } catch (\Throwable) {
+                $view->with([
+                    'school' => null,
+                    'logoBase64' => null,
+                ]);
+            }
+        });
 
         $models = [
             AcademicYear::class,

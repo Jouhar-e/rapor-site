@@ -1,95 +1,66 @@
 <x-filament-widgets::widget>
-    <x-filament::section style="height: 100%;">
-
-        {{-- ==============================
-             BAGIAN HEADER
-             ============================== --}}
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <div style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                    class="bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-500/20 dark:border-emerald-500/30 dark:text-emerald-400">
-                    <span
-                        style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;">
-                        <x-filament::icon icon="heroicon-o-check-badge" class="w-5 h-5" />
-                    </span>
-                </div>
-                <div>
-                    <h3 style="font-size: 1rem; font-weight: 600; margin: 0;" class="text-gray-900 dark:text-white">
-                        Status Nilai Per Kelas
-                    </h3>
-                    @if ($semesterName)
-                        <p style="font-size: 0.75rem; margin: 0;" class="text-gray-500 dark:text-slate-400">
-                            Semester: <strong class="text-gray-900 dark:text-white">{{ $semesterName }}</strong>
-                        </p>
-                    @endif
-                </div>
+    <x-filament::section class="h-full">
+        <div class="mb-5 flex items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-50 text-success-600 dark:bg-success-950/50 dark:text-success-400">
+                <x-filament::icon icon="heroicon-o-check-badge" class="h-5 w-5" />
+            </div>
+            <div class="min-w-0">
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Status Nilai Per Kelas</h3>
+                @if ($semesterName)
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        Semester: <span class="font-semibold text-gray-950 dark:text-white">{{ $semesterName }}</span>
+                    </p>
+                @endif
             </div>
         </div>
 
-        {{-- ==============================
-             BAGIAN KONTEN / LIST KELAS
-             ============================== --}}
         @if ($classes->isEmpty())
-            <div style="text-align: center; padding: 2rem 0; font-size: 0.875rem;"
-                class="text-gray-400 dark:text-slate-500">
-                Tidak ada kelas aktif di semester ini.
-            </div>
+            <x-filament::empty-state compact icon="heroicon-o-academic-cap" color="gray">
+                <x-slot name="heading">Tidak ada kelas aktif pada semester ini.</x-slot>
+            </x-filament::empty-state>
         @else
-            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-
+            <div class="space-y-3">
                 @foreach ($classes as $class)
-                    <div style="padding: 0.75rem 1rem; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                        class="bg-gray-50 dark:bg-slate-800/80 border-gray-200 dark:border-slate-700/60">
+                    @php
+                        $barClass = match ($class['status']) {
+                            'complete' => 'bg-success-500',
+                            'partial' => 'bg-warning-500',
+                            default => 'bg-danger-500',
+                        };
+                    @endphp
 
-                        <div
-                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
-                                <div style="width: 10px; height: 10px; border-radius: 9999px; flex-shrink: 0;"
-                                    class="{{ $class['status'] === 'complete' ? 'bg-emerald-500' : ($class['status'] === 'partial' ? 'bg-amber-500' : 'bg-rose-500') }}">
-                                </div>
-                                <span style="font-size: 0.8125rem; font-weight: 600;"
-                                    class="text-gray-900 dark:text-white">
+                    <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                <x-filament::badge icon="heroicon-o-academic-cap" color="primary">
                                     {{ $class['name'] }}
-                                </span>
+                                </x-filament::badge>
+
                                 @if ($class['program'])
-                                    <span style="font-size: 0.6875rem;" class="text-gray-400 dark:text-slate-400">
-                                        {{ $class['program'] }}{{ $class['phase'] ? ' - ' . $class['phase'] : '' }}
-                                    </span>
+                                    <x-filament::badge color="gray" size="sm">
+                                        {{ $class['program'] }}{{ $class['phase'] ? ' • '.$class['phase'] : '' }}
+                                    </x-filament::badge>
                                 @endif
                             </div>
-                            <span style="font-size: 0.75rem; font-weight: 600;"
-                                class="text-gray-600 dark:text-slate-300">
+
+                            <x-filament::badge :color="$class['status_color'] ?? 'gray'" size="sm">
                                 {{ $class['percentage'] }}%
-                            </span>
+                            </x-filament::badge>
                         </div>
 
-                        <div style="height: 6px; width: 100%; border-radius: 9999px; overflow: hidden; margin-bottom: 0.5rem;"
-                            class="bg-gray-200 dark:bg-slate-700/80">
-                            <div style="height: 100%; border-radius: 9999px; width: {{ $class['percentage'] }}%;"
-                                class="{{ $class['status'] === 'complete' ? 'bg-emerald-500' : ($class['status'] === 'partial' ? 'bg-amber-500' : 'bg-rose-500') }}">
-                            </div>
+                        <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+                            <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $class['percentage'] }}%"></div>
                         </div>
 
-                        <div style="display: flex; gap: 1rem; font-size: 0.75rem;">
-                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">
-                                &#10003; {{ $class['completed'] }} Selesai
-                            </span>
-                            <span class="text-amber-600 dark:text-amber-400 font-medium">
-                                &#9679; {{ $class['draft'] }} Draft
-                            </span>
-                            <span class="text-gray-400 dark:text-slate-400">
-                                &#8212; {{ $class['not_started'] }} Belum
-                            </span>
-                            <span class="text-gray-600 dark:text-slate-300 font-medium" style="margin-left: auto;">
-                                {{ $class['total_learners'] }} WB
-                            </span>
+                        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                            <span class="font-medium text-success-600 dark:text-success-400">{{ $class['completed'] }} Selesai</span>
+                            <span class="font-medium text-warning-600 dark:text-warning-400">{{ $class['draft'] }} Draft</span>
+                            <span class="text-gray-500 dark:text-gray-400">{{ $class['not_started'] }} Belum</span>
+                            <span class="ml-auto font-medium text-gray-600 dark:text-gray-300">{{ $class['total_learners'] }} WB</span>
                         </div>
-
                     </div>
                 @endforeach
-
             </div>
         @endif
-
     </x-filament::section>
 </x-filament-widgets::widget>

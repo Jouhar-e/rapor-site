@@ -27,7 +27,21 @@ class RecentActivityWidget extends Widget
     protected function getViewData(): array
     {
         return [
-            'activities' => AuditLog::latest()->limit(5)->get(),
+            'activities' => AuditLog::with('user')->latest()->limit(5)->get(),
+            'actionLabels' => [
+                'create' => 'Dibuat',
+                'update' => 'Diperbarui',
+                'delete' => 'Dihapus',
+                'login' => 'Masuk',
+                'logout' => 'Keluar',
+                'import' => 'Diimpor',
+                'export' => 'Diekspor',
+                'publish' => 'Diterbitkan',
+                'lock' => 'Dikunci',
+                'promotion' => 'Kenaikan kelas',
+                'backup' => 'Backup dibuat',
+                'restore' => 'Restore dilakukan',
+            ],
         ];
     }
 }

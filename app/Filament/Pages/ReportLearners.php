@@ -108,6 +108,7 @@ class ReportLearners extends Page implements HasTable
                     ->placeholder('Semua Kelas')
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
+            ->columns(['default' => 1, 'md' => 4])
             ->statePath('filters');
     }
 

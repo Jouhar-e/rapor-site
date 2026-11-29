@@ -424,6 +424,18 @@ class ManageClassLearners extends Page
             ->toArray();
     }
 
+    protected function getViewData(): array
+    {
+        return [
+            'academicYears' => AcademicYear::where('is_archived', false)
+                ->orderByDesc('id')
+                ->get(),
+            'programOptions' => Program::where('is_active', true)
+                ->orderBy('name')
+                ->pluck('name', 'id'),
+        ];
+    }
+
     public function getClassCount(): int
     {
         return $this->registeredLearners->count();

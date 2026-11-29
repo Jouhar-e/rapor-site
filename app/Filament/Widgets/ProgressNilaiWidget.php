@@ -26,6 +26,9 @@ class ProgressNilaiWidget extends Widget
 
     protected function getViewData(): array
     {
-        return app(DashboardService::class)->getAdminProgress()['grade'];
+        /** @var array{grade: array<string, mixed>, attendance: array<string, mixed>} $progress */
+        $progress = once(fn (): array => app(DashboardService::class)->getAdminProgress());
+
+        return $progress['grade'];
     }
 }

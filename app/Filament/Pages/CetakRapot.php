@@ -125,6 +125,7 @@ class CetakRapot extends Page implements HasTable
                         'nilai' => 'Nilai Akademik (Halaman 4+)',
                     ])
                     ->columns(2)
+                    ->columnSpanFull()
                     ->default(['cover', 'identitas', 'biodata', 'nilai'])
                     ->live(),
                 DatePicker::make('print_date')
@@ -132,6 +133,7 @@ class CetakRapot extends Page implements HasTable
                     ->default(now()->format('Y-m-d'))
                     ->required(),
             ])
+            ->columns(['default' => 1, 'md' => 4])
             ->statePath('filters');
     }
 

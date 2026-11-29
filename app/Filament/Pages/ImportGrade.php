@@ -162,6 +162,8 @@ class ImportGrade extends Page implements HasTable
             'import_grade_subject_id' => $state['subject_id'],
         ]);
 
+        $this->columnMap = array_combine($headers, $headers);
+
         $this->step = 2;
     }
 

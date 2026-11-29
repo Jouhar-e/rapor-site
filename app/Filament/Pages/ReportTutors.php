@@ -84,6 +84,7 @@ class ReportTutors extends Page implements HasTable
                     ->reactive()
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
+            ->columns(['default' => 1, 'md' => 4])
             ->statePath('filters');
     }
 

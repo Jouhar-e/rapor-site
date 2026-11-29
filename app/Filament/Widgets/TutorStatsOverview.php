@@ -14,21 +14,25 @@ use Illuminate\Support\Facades\Auth;
 
 class TutorStatsOverview extends StatsOverviewWidget
 {
-    protected function getColumns(): int
+    protected function getColumns(): int|array
     {
-        return 4;
+        return ['sm' => 1, 'md' => 2, 'xl' => 4];
     }
 
     public function getColumnSpan(): int|string|array
     {
-        return 'full';
+        return ['default' => 'full'];
     }
 
     protected function getStats(): array
     {
         $user = Auth::user();
 
-        $stats = app(DashboardService::class)->getTutorStats($user);
+        if (! $user) {
+            return [];
+        }
+
+        $stats = once(fn (): array => app(DashboardService::class)->getTutorStats($user));
 
         $activeSemester = Semester::whereHas(
             'academicYear',
@@ -75,30 +79,8 @@ class TutorStatsOverview extends StatsOverviewWidget
                 ->description('Nilai masih draft')
                 ->icon('heroicon-o-document-text')
                 ->color('warning'),
-            Stat::make('Absensi Perlu Dilengkapi', $incompleteAttendance)
-                ->description('WB belum diisi absensinya')
-                ->icon('heroicon-o-clipboard-document-list')
-                ->color('danger'),
-        ];
-    }
-
-    private function emptyStats(): array
-    {
-        return [
-            Stat::make('Total Kelas', 0)
-                ->description('Kelas yang diampu')
-                ->icon('heroicon-o-building-library')
-                ->color('info'),
-            Stat::make('Warga Belajar', 0)
-                ->description('Warga binaan')
-                ->icon('heroicon-o-users')
-                ->color('success'),
-            Stat::make('Nilai Perlu Dilengkapi', 0)
-                ->description('Nilai masih draft')
-                ->icon('heroicon-o-document-text')
-                ->color('warning'),
-            Stat::make('Absensi Perlu Dilengkapi', 0)
-                ->description('WB belum diisi absensinya')
+            Stat::make('WB Tanpa Absensi', $incompleteAttendance)
+                ->description('Belum ada catatan absensi')
                 ->icon('heroicon-o-clipboard-document-list')
                 ->color('danger'),
         ];
@@ -107,6 +89,7 @@ class TutorStatsOverview extends StatsOverviewWidget
     public static function canView(): bool
     {
         $user = Auth::user();
+
         if (! $user) {
             return false;
         }

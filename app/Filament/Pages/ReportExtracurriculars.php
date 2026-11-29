@@ -107,6 +107,7 @@ class ReportExtracurriculars extends Page implements HasTable
                     ->live()
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
+            ->columns(['default' => 1, 'md' => 4])
             ->statePath('filters');
     }
 

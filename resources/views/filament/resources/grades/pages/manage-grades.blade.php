@@ -1,72 +1,27 @@
 <x-filament-panels::page>
-
-    {{-- 1. BAGIAN FILTER PENCARIAN --}}
     <x-filament::section icon="heroicon-o-funnel" heading="Filter Data Akademik"
-        description="Pilih kelas, tahun ajaran, dan semester untuk memuat data nilai." class="mb-2">
+        description="Pilih kelas, tahun ajaran, dan semester untuk memuat data nilai." class="mb-6">
         {{ $this->filterForm }}
     </x-filament::section>
 
-    {{-- 2. BAGIAN WIDGET STATISTIK (Menggunakan Inline CSS agar pasti rapi) --}}
-    <div
-        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 0.5rem;">
-
-        {{-- Card: Total Siswa --}}
-        <div
-            style="display: flex; align-items: center; gap: 1.25rem; padding: 1.25rem; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
-            <div
-                style="display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 9999px; background-color: #eff6ff; color: #3b82f6;">
-                <x-filament::icon icon="heroicon-o-users" style="width: 1.75rem; height: 1.75rem;" />
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        @foreach ([
+            ['label' => 'Total Siswa', 'value' => $totalStudents, 'icon' => 'heroicon-o-users', 'bg' => 'bg-primary-50 dark:bg-primary-950/50', 'text' => 'text-primary-600 dark:text-primary-400'],
+            ['label' => 'Total Nilai', 'value' => $totalGrades, 'icon' => 'heroicon-o-document-text', 'bg' => 'bg-info-50 dark:bg-info-950/50', 'text' => 'text-info-600 dark:text-info-400'],
+            ['label' => 'Diterbitkan', 'value' => $publishedGrades, 'icon' => 'heroicon-o-check-circle', 'bg' => 'bg-success-50 dark:bg-success-950/50', 'text' => 'text-success-600 dark:text-success-400'],
+            ['label' => 'Terkunci', 'value' => $lockedGrades, 'icon' => 'heroicon-o-lock-closed', 'bg' => 'bg-danger-50 dark:bg-danger-950/50', 'text' => 'text-danger-600 dark:text-danger-400'],
+        ] as $stat)
+            <div class="flex items-center gap-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg {{ $stat['bg'] }} {{ $stat['text'] }}">
+                    <x-filament::icon :icon="$stat['icon']" class="h-6 w-6" />
+                </span>
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $stat['label'] }}</p>
+                    <p class="mt-0.5 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $stat['value'] }}</p>
+                </div>
             </div>
-            <div>
-                <p style="margin: 0; font-size: 0.875rem; color: #6b7280; font-weight: 500;">Total Siswa</p>
-                <h3 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #111827;">{{ $totalStudents }}</h3>
-            </div>
-        </div>
-
-        {{-- Card: Total Nilai --}}
-        <div
-            style="display: flex; align-items: center; gap: 1.25rem; padding: 1.25rem; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
-            <div
-                style="display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 9999px; background-color: #f3e8ff; color: #a855f7;">
-                <x-filament::icon icon="heroicon-o-document-text" style="width: 1.75rem; height: 1.75rem;" />
-            </div>
-            <div>
-                <p style="margin: 0; font-size: 0.875rem; color: #6b7280; font-weight: 500;">Total Nilai</p>
-                <h3 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #111827;">{{ $totalGrades }}</h3>
-            </div>
-        </div>
-
-        {{-- Card: Diterbitkan --}}
-        <div
-            style="display: flex; align-items: center; gap: 1.25rem; padding: 1.25rem; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
-            <div
-                style="display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 9999px; background-color: #ecfdf5; color: #10b981;">
-                <x-filament::icon icon="heroicon-o-check-circle" style="width: 1.75rem; height: 1.75rem;" />
-            </div>
-            <div>
-                <p style="margin: 0; font-size: 0.875rem; color: #6b7280; font-weight: 500;">Diterbitkan</p>
-                <h3 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #111827;">{{ $publishedGrades }}</h3>
-            </div>
-        </div>
-
-        {{-- Card: Terkunci --}}
-        <div
-            style="display: flex; align-items: center; gap: 1.25rem; padding: 1.25rem; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
-            <div
-                style="display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 9999px; background-color: #fef2f2; color: #ef4444;">
-                <x-filament::icon icon="heroicon-o-lock-closed" style="width: 1.75rem; height: 1.75rem;" />
-            </div>
-            <div>
-                <p style="margin: 0; font-size: 0.875rem; color: #6b7280; font-weight: 500;">Terkunci</p>
-                <h3 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #111827;">{{ $lockedGrades }}</h3>
-            </div>
-        </div>
-
+        @endforeach
     </div>
 
-    {{-- 3. BAGIAN TABEL DATA --}}
-    <div>
-        {{ $this->table }}
-    </div>
-
+    {{ $this->table }}
 </x-filament-panels::page>

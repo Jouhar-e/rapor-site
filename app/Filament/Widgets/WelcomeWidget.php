@@ -5,8 +5,9 @@ namespace App\Filament\Widgets;
 use App\Models\AcademicYear;
 use App\Models\SchoolProfile;
 use App\Models\Semester;
+use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class WelcomeWidget extends Widget
 {
@@ -14,7 +15,7 @@ class WelcomeWidget extends Widget
 
     public function getColumnSpan(): int|string|array
     {
-        return 'full';
+        return ['default' => 'full'];
     }
 
     public static function canView(): bool
@@ -24,34 +25,58 @@ class WelcomeWidget extends Widget
 
     protected function getViewData(): array
     {
+        $timezone = 'Asia/Jakarta';
+        $now = now($timezone)->locale('id');
+
         $activeYear = AcademicYear::where('is_active', true)->first();
         $activeSemester = $activeYear
             ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
             : null;
 
-        $user = Auth::user();
         $schoolProfile = SchoolProfile::first();
+        $logoBase64 = null;
+
+        if (filled($schoolProfile?->logo)) {
+            foreach (['public', 'local'] as $disk) {
+                if (! config("filesystems.disks.{$disk}")) {
+                    continue;
+                }
+
+                try {
+                    if (! Storage::disk($disk)->exists($schoolProfile->logo)) {
+                        continue;
+                    }
+
+                    $mime = Storage::disk($disk)->mimeType($schoolProfile->logo) ?? 'image/png';
+                    $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($schoolProfile->logo));
+                } catch (\Throwable) {
+                    continue;
+                }
+
+                break;
+            }
+        }
 
         return [
-            'user' => $user,
+            'user' => Filament::auth()->user(),
             'school' => $schoolProfile,
-            'greeting' => $this->getGreeting(),
-            'date' => now()->translatedFormat('l, d F Y'),
-            'time' => now()->format('H.i'),
+            'logoBase64' => $logoBase64,
+            'greeting' => $this->getGreeting($now->hour),
+            'date' => $now->translatedFormat('l, d F Y'),
+            'time' => $now->format('H.i'),
             'timezone' => 'WIB',
+            'timezoneIdentifier' => $timezone,
             'academicYear' => $activeYear?->name,
             'semester' => $activeSemester?->name,
         ];
     }
 
-    private function getGreeting(): string
+    private function getGreeting(int $hour): string
     {
-        $hour = now()->hour;
-
         return match (true) {
-            $hour < 10 => 'Selamat Pagi',
-            $hour < 15 => 'Selamat Siang',
-            $hour < 18 => 'Selamat Sore',
+            $hour >= 4 && $hour <= 10 => 'Selamat Pagi',
+            $hour >= 11 && $hour <= 14 => 'Selamat Siang',
+            $hour >= 15 && $hour <= 17 => 'Selamat Sore',
             default => 'Selamat Malam',
         };
     }

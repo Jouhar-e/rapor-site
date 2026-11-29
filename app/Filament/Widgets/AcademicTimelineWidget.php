@@ -32,24 +32,36 @@ class AcademicTimelineWidget extends Widget
             ->orderBy('start_date', 'desc')
             ->get();
 
-        $activeYear = $years->firstWhere('is_active', true);
-        $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
-            : null;
+        $activeSemester = Semester::whereHas(
+            'academicYear',
+            fn ($q) => $q->where('is_active', true)
+        )->where('is_active', true)->first();
 
         $timeline = $years->map(function ($year) use ($activeSemester) {
-            $semesters = $year->semesters->map(function ($sem) use ($activeSemester) {
-                $gradeCount = Grade::where('semester_id', $sem->id)->count();
-                $publishedCount = Grade::where('semester_id', $sem->id)->where('status', 'published')->count();
-                $percentage = $gradeCount > 0 ? round(($publishedCount / $gradeCount) * 100) : 0;
+            $semesterIds = $year->semesters->pluck('id')->all();
+
+            $gradeStats = Grade::whereIn('semester_id', $semesterIds)
+                ->selectRaw('semester_id, COUNT(*) AS total, SUM(status IN ("published", "locked")) AS completed')
+                ->groupBy('semester_id')
+                ->get()
+                ->keyBy('semester_id');
+
+            $semesters = $year->semesters->map(function ($sem) use ($activeSemester, $gradeStats) {
+                $stats = $gradeStats->get($sem->id);
+                $gradeCount = (int) ($stats?->total ?? 0);
+                $completedCount = (int) ($stats?->completed ?? 0);
+                $percentage = $gradeCount > 0 ? round(($completedCount / $gradeCount) * 100) : 0;
 
                 return [
                     'id' => $sem->id,
                     'name' => $sem->name,
                     'is_active' => $activeSemester && $sem->id === $activeSemester->id,
                     'grade_percentage' => $percentage,
-                    'grade_total' => $gradeCount,
-                    'grade_published' => $publishedCount,
+                    'status_color' => match (true) {
+                        $percentage >= 100 => 'success',
+                        $percentage > 0 => 'warning',
+                        default => 'danger',
+                    },
                 ];
             });
 
@@ -65,7 +77,6 @@ class AcademicTimelineWidget extends Widget
 
         return [
             'timeline' => $timeline,
-            'activeYear' => $activeYear?->name,
             'activeSemester' => $activeSemester?->name,
         ];
     }

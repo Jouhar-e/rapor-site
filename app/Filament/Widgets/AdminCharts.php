@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\DashboardService;
+use Filament\Support\Colors\Color;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Auth;
 
@@ -10,29 +11,35 @@ class AdminCharts extends ChartWidget
 {
     protected ?string $heading = 'Distribusi Program';
 
-    // Tambahkan baris ini agar grafik tetap ringkas dan tidak terlalu tinggi
     protected ?string $maxHeight = '275px';
 
     public function getColumnSpan(): int|string|array
     {
         return [
             'default' => 'full',
-            'md' => 6,
-            'xl' => 6, // Seimbangkan menjadi 6 kolom (50% layar)
+            'md' => 2,
+            'xl' => 6,
         ];
     }
 
     protected function getData(): array
     {
-        $chartData = app(DashboardService::class)->getAdminCharts();
+        /** @var array{learner_by_program: array<string, int>, grade_distribution: array<string, int>} $chartData */
+        $chartData = once(fn (): array => app(DashboardService::class)->getAdminCharts());
         $learnerByProgram = $chartData['learner_by_program'];
+        $palette = [Color::Blue[500], Color::Emerald[500], Color::Amber[500], Color::Sky[500], Color::Rose[500], Color::Blue[400]];
+        $backgroundColors = [];
+
+        foreach (array_values($learnerByProgram) as $index => $value) {
+            $backgroundColors[] = $palette[$index % count($palette)];
+        }
 
         return [
             'datasets' => [
                 [
                     'label' => 'Jumlah Warga Belajar',
                     'data' => array_values($learnerByProgram),
-                    'backgroundColor' => ['#3b82f6', '#22c55e', '#eab308', '#a855f7'],
+                    'backgroundColor' => $backgroundColors,
                     'borderRadius' => 4,
                 ],
             ],
@@ -48,6 +55,8 @@ class AdminCharts extends ChartWidget
     protected function getOptions(): array
     {
         return [
+            'responsive' => true,
+            'maintainAspectRatio' => false,
             'plugins' => [
                 'legend' => ['display' => false],
             ],

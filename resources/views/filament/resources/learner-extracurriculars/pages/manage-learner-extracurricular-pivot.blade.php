@@ -1,7 +1,8 @@
-<x-filament::page>
-    <div class="mb-6">
+<x-filament-panels::page>
+    <x-filament::section icon="heroicon-o-funnel" heading="Filter Rekap Ekstrakurikuler"
+        description="Pilih kelas, tahun ajaran, semester, atau ekstrakurikuler untuk menampilkan rekap." class="mb-6">
         {{ $this->filterForm }}
-    </div>
+    </x-filament::section>
 
     {{ $this->table }}
-</x-filament::page>
+</x-filament-panels::page>

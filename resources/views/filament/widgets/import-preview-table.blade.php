@@ -1,40 +1,30 @@
-<x-filament-widgets::widget>
-    <x-filament::section style="height: 100%;">
-
-        <div style="overflow-x: auto;" class="border border-gray-200 dark:border-slate-700/60 rounded-lg">
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; white-space: nowrap;">
-                <thead>
-                    <tr class="bg-gray-50 dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-700/60">
-                        <th style="padding: 0.75rem 1rem; text-align: left; font-weight: 600;"
-                            class="text-gray-600 dark:text-slate-300">#</th>
-                        @foreach ($headers as $header)
-                            <th style="padding: 0.75rem 1rem; text-align: left; font-weight: 600;"
-                                class="text-gray-600 dark:text-slate-300">{{ $header }}</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($data as $index => $row)
-                        <tr style="border-bottom: 1px solid;"
-                            class="border-gray-100 dark:border-slate-700/60 {{ $loop->even ? 'bg-gray-50/50 dark:bg-slate-800/40' : 'bg-white dark:bg-transparent' }}">
-                            <td style="padding: 0.75rem 1rem;" class="text-gray-500 dark:text-slate-400">
-                                {{ $index + 1 }}</td>
-                            @foreach ($headers as $header)
-                                <td style="padding: 0.75rem 1rem;" class="text-gray-900 dark:text-slate-200">
-                                    {{ $row[$header] ?? '-' }}</td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ count($headers) + 1 }}" style="padding: 2rem; text-align: center;"
-                                class="text-gray-400 dark:text-slate-500">
-                                Tidak ada data untuk ditampilkan.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-    </x-filament::section>
-</x-filament-widgets::widget>
+<div class="fi-ta-ctn overflow-x-auto">
+    <table class="fi-ta-table w-full text-sm">
+        <thead class="bg-gray-50/80 dark:bg-white/5">
+            <tr>
+                <th class="px-3 py-2.5 text-start text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">#</th>
+                @foreach ($headers as $header)
+                    <th class="px-3 py-2.5 text-start text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ $header }}</th>
+                @endforeach
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200/70 dark:divide-white/10">
+            @forelse ($data as $index => $row)
+                <tr class="transition hover:bg-gray-50 dark:hover:bg-white/5">
+                    <td class="px-3 py-2.5">
+                        <x-filament::badge color="gray" size="sm">{{ $index + 1 }}</x-filament::badge>
+                    </td>
+                    @foreach ($headers as $header)
+                        <td class="whitespace-nowrap px-3 py-2.5 text-gray-900 dark:text-gray-200">{{ $row[$header] ?? '-' }}</td>
+                    @endforeach
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="{{ count($headers) + 1 }}" class="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                        Tidak ada data untuk ditampilkan.
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>

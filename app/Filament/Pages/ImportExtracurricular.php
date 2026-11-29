@@ -162,6 +162,8 @@ class ImportExtracurricular extends Page implements HasTable
             'import_extracurricular_extracurricular_id' => $state['extracurricular_id'],
         ]);
 
+        $this->columnMap = array_combine($headers, $headers);
+
         $this->step = 2;
     }
 

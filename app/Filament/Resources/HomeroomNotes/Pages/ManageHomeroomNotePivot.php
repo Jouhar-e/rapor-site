@@ -173,6 +173,7 @@ class ManageHomeroomNotePivot extends Page implements HasTable
             ->afterStateUpdated(fn () => $this->updatedSemesterId());
 
         return $schema
+            ->columns(['default' => 1, 'md' => 4])
             ->components($components);
     }
 
@@ -184,7 +185,9 @@ class ManageHomeroomNotePivot extends Page implements HasTable
                 TextColumn::make('learner_name')
                     ->label('Peserta Didik')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraHeaderAttributes(['class' => 'fi-sticky-learner'])
+                    ->extraCellAttributes(['class' => 'fi-sticky-learner']),
                 TextColumn::make('academic_year')
                     ->label('Tahun Ajaran')
                     ->sortable(),

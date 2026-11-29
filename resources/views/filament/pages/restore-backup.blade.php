@@ -1,124 +1,92 @@
 <x-filament-panels::page>
+    <div class="space-y-6">
+        @if ($step === 1)
+            <x-filament::section icon="heroicon-o-cloud-arrow-up" heading="Upload File Backup"
+                description="Pilih file .sql hasil backup untuk direstore ke database.">
+                <x-slot name="afterHeader">
+                    <x-filament::badge color="gray" size="sm">Langkah 1 dari 3</x-filament::badge>
+                </x-slot>
 
-    {{-- STEP 1: UPLOAD FILE --}}
-    @if ($step === 1)
-        <x-filament::section icon="heroicon-o-cloud-arrow-up">
-            <x-slot name="heading">
-                Upload File Backup
-            </x-slot>
-            <x-slot name="description">
-                Pilih file .sql hasil backup untuk direstore ke database.
-            </x-slot>
+                <form wire:submit="preview">
+                    {{ $this->form }}
 
-            <form wire:submit="preview">
-                <div>{{ $this->form }}</div>
+                    <div class="mt-6 flex flex-wrap items-center gap-3">
+                        <x-filament::button type="submit" icon="heroicon-o-eye">
+                            Preview File
+                        </x-filament::button>
+                    </div>
+                </form>
+            </x-filament::section>
+        @endif
 
-                <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
-                    <x-filament::button type="submit" icon="heroicon-o-eye">
-                        Preview File
+        @if ($step === 2 && $fileInfo)
+            <x-filament::section icon="heroicon-o-document-magnifying-glass" heading="Konfirmasi Restore"
+                description="Periksa kembali detail file backup sebelum melakukan proses pemulihan data.">
+                <x-slot name="afterHeader">
+                    <x-filament::badge color="warning" size="sm">Langkah 2 dari 3</x-filament::badge>
+                </x-slot>
+
+                <div class="fi-ta-ctn overflow-hidden rounded-xl ring-1 ring-gray-950/5 dark:ring-white/10">
+                    <dl class="divide-y divide-gray-200/70 dark:divide-white/10">
+                        <div class="grid grid-cols-1 gap-1 bg-gray-50/80 px-4 py-3 dark:bg-white/5 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                            <dt class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Nama File</dt>
+                            <dd class="break-all text-sm text-gray-950 dark:text-white">{{ $fileInfo['name'] }}</dd>
+                        </div>
+                        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                            <dt class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ukuran</dt>
+                            <dd class="text-sm text-gray-950 dark:text-white">{{ $fileInfo['size_formatted'] }}</dd>
+                        </div>
+                        <div class="grid grid-cols-1 gap-1 bg-gray-50/80 px-4 py-3 dark:bg-white/5 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                            <dt class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Diupload Tanggal</dt>
+                            <dd class="text-sm text-gray-950 dark:text-white">{{ $fileInfo['uploaded_at'] }}</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <x-filament::callout class="mt-6" color="danger" icon="heroicon-o-exclamation-triangle"
+                    heading="Peringatan Kritis!"
+                    description="Semua data saat ini akan diganti dan ditimpa dengan data dari file backup ini. Tindakan ini tidak dapat dibatalkan. Pastikan Anda telah memilih file yang benar." />
+
+                <div class="mt-6 flex flex-wrap items-center gap-3">
+                    <x-filament::button wire:click="executeRestore" color="warning" icon="heroicon-o-arrow-path">
+                        Ya, Restore Data Sekarang
+                    </x-filament::button>
+                    <x-filament::button wire:click="resetRestore" color="gray" outlined>
+                        Batal
                     </x-filament::button>
                 </div>
-            </form>
-        </x-filament::section>
-    @endif
+            </x-filament::section>
+        @endif
 
-    {{-- STEP 2: KONFIRMASI RESTORE --}}
-    @if ($step === 2 && $fileInfo)
-        <x-filament::section icon="heroicon-o-document-magnifying-glass">
-            <x-slot name="heading">
-                Konfirmasi Restore
-            </x-slot>
-            <x-slot name="description">
-                Periksa kembali detail file backup sebelum melakukan proses pemulihan data.
-            </x-slot>
+        @if ($step === 3 && $restoreResult)
+            <x-filament::section icon="heroicon-o-check-circle" heading="Hasil Restore">
+                <x-filament::callout
+                    :color="$restoreResult['success'] ? 'success' : 'danger'"
+                    :icon="$restoreResult['success'] ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle'"
+                    :heading="$restoreResult['success'] ? 'Restore Berhasil Diselesaikan' : 'Restore Gagal'"
+                >
+                    <x-slot name="description">
+                        @if ($restoreResult['success'])
+                            Database Anda telah berhasil dipulihkan dari file <strong>{{ $restoreResult['filename'] }}</strong>.
+                        @else
+                            Terjadi kesalahan: {{ $restoreResult['error'] }}
+                        @endif
+                    </x-slot>
+                </x-filament::callout>
 
-            {{-- Detail File (Menggunakan Inline CSS agar rapi dan tidak menumpuk) --}}
-            <div
-                style="border: 1px solid #e5e7eb; border-radius: 0.75rem; overflow: hidden; margin-bottom: 1.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
-                <div style="display: flex; border-bottom: 1px solid #e5e7eb; background-color: #f9fafb;">
-                    <div
-                        style="width: 35%; padding: 0.875rem 1.25rem; font-weight: 600; color: #4b5563; font-size: 0.875rem;">
-                        Nama File
-                    </div>
-                    <div
-                        style="width: 65%; padding: 0.875rem 1.25rem; color: #111827; font-size: 0.875rem; word-break: break-all;">
-                        {{ $fileInfo['name'] }}
-                    </div>
+                <div class="mt-6">
+                    <x-filament::button wire:click="resetRestore" color="primary" icon="heroicon-o-arrow-left">
+                        Kembali ke Menu Awal
+                    </x-filament::button>
                 </div>
-                <div style="display: flex; border-bottom: 1px solid #e5e7eb; background-color: #ffffff;">
-                    <div
-                        style="width: 35%; padding: 0.875rem 1.25rem; font-weight: 600; color: #4b5563; font-size: 0.875rem;">
-                        Ukuran
-                    </div>
-                    <div style="width: 65%; padding: 0.875rem 1.25rem; color: #111827; font-size: 0.875rem;">
-                        {{ $fileInfo['size_formatted'] }}
-                    </div>
-                </div>
-                <div style="display: flex; background-color: #f9fafb;">
-                    <div
-                        style="width: 35%; padding: 0.875rem 1.25rem; font-weight: 600; color: #4b5563; font-size: 0.875rem;">
-                        Diupload Tanggal
-                    </div>
-                    <div style="width: 65%; padding: 0.875rem 1.25rem; color: #111827; font-size: 0.875rem;">
-                        {{ $fileInfo['uploaded_at'] }}
-                    </div>
-                </div>
-            </div>
+            </x-filament::section>
+        @endif
 
-            <x-filament::callout color="danger" icon="heroicon-o-exclamation-triangle">
-                <x-slot name="heading">
-                    Peringatan Kritis!
-                </x-slot>
-                <x-slot name="description">
-                    Semua data saat ini akan diganti dan ditimpa dengan data dari file backup ini. Tindakan ini
-                    <strong>tidak dapat dibatalkan</strong>. Pastikan Anda telah memilih file yang benar.
-                </x-slot>
-            </x-filament::callout>
-
-            <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
-                <x-filament::button wire:click="executeRestore" color="warning" icon="heroicon-o-arrow-path">
-                    Ya, Restore Data Sekarang
-                </x-filament::button>
-                <x-filament::button wire:click="resetRestore" color="gray" outlined>
-                    Batal
-                </x-filament::button>
-            </div>
+        <x-filament::section icon="heroicon-o-clock" heading="Riwayat Backup Database"
+            description="Pulihkan database dari backup yang tersedia.">
+            {{ $this->table }}
         </x-filament::section>
-    @endif
-
-    {{-- STEP 3: HASIL RESTORE --}}
-    @if ($step === 3 && $restoreResult)
-        <x-filament::section>
-            <x-filament::callout :color="$restoreResult['success'] ? 'success' : 'danger'" :icon="$restoreResult['success'] ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle'">
-                <x-slot name="heading">
-                    {{ $restoreResult['success'] ? 'Restore Berhasil Diselesaikan' : 'Restore Gagal' }}
-                </x-slot>
-                <x-slot name="description">
-                    @if ($restoreResult['success'])
-                        Database Anda telah berhasil dipulihkan dari file
-                        <strong>{{ $restoreResult['filename'] }}</strong>.
-                    @else
-                        Terjadi kesalahan: {{ $restoreResult['error'] }}
-                    @endif
-                </x-slot>
-            </x-filament::callout>
-
-            <div style="margin-top: 1.5rem;">
-                <x-filament::button wire:click="resetRestore" color="primary" icon="heroicon-o-arrow-left">
-                    Kembali ke Menu Awal
-                </x-filament::button>
-            </div>
-        </x-filament::section>
-    @endif
-
-    {{-- TABEL RIWAYAT BACKUP BAWAAN --}}
-    <x-filament::section icon="heroicon-o-clock">
-        <x-slot name="heading">
-            Riwayat Backup Database
-        </x-slot>
-
-        {{ $this->table }}
-    </x-filament::section>
+    </div>
 
     <x-filament-actions::modals />
 </x-filament-panels::page>

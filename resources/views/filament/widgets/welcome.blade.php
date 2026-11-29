@@ -1,115 +1,52 @@
-<x-filament-widgets::widget>
+<x-filament-widgets::widget class="h-full">
     <x-filament::section class="h-full">
-
-        {{-- ==============================
-             BAGIAN ATAS: LOGO & SAPAAN
-             ============================== --}}
-        <div style="display: flex; align-items: center; gap: 1rem;">
-
-            {{-- Logo Sekolah --}}
-            @php
-                $logoPath = !empty($school?->logo) ? storage_path('app/private/' . $school->logo) : null;
-                $logoBase64 = null;
-
-                if ($logoPath && file_exists($logoPath)) {
-                    $mime = mime_content_type($logoPath);
-                    $data = base64_encode(file_get_contents($logoPath));
-                    $logoBase64 = "data:{$mime};base64,{$data}";
-                }
-            @endphp
-
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
             @if ($logoBase64)
-                <img src="{{ $logoBase64 }}" alt="Logo {{ $school->name }}"
-                    style="width: 60px; height: 60px; min-width: 60px; min-height: 60px; max-width: 60px; max-height: 60px; object-fit: cover; border-radius: 0.5rem;"
-                    class="ring-1 ring-gray-200 dark:ring-slate-700/60" />
+                <img src="{{ $logoBase64 }}" alt="Logo {{ $school?->name }}"
+                    class="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-gray-950/10 dark:ring-white/10" />
             @else
-                <div style="width: 60px; height: 60px; min-width: 60px; min-height: 60px; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center;"
-                    class="bg-gray-100 dark:bg-slate-800/80 ring-1 ring-gray-200 dark:ring-slate-700/60">
-                    <span
-                        style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"
-                        class="text-gray-400 dark:text-slate-400">
-                        <x-filament::icon icon="heroicon-o-building-library" class="w-8 h-8" />
-                    </span>
+                <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-400 ring-1 ring-gray-950/5 dark:bg-white/5 dark:text-gray-500 dark:ring-white/10">
+                    <x-filament::icon icon="heroicon-o-building-library" class="h-8 w-8" />
                 </div>
             @endif
 
-            {{-- Teks Sapaan --}}
-            <div style="flex: 1; min-width: 0;">
-                <h2 style="font-size: 1.5rem; font-weight: 600; line-height: 1.2; margin: 0;"
-                    class="text-gray-900 dark:text-white">
-                    👋 {{ $greeting }}, {{ $user->name }}
-                </h2>
-                <p style="font-size: 0.875rem; margin: 0.25rem 0 0 0;" class="text-gray-500 dark:text-slate-400">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                    <x-filament::icon icon="heroicon-o-hand-raised"
+                        class="h-6 w-6 shrink-0 text-primary-500 dark:text-primary-400" />
+                    <h2 class="text-xl font-semibold leading-tight text-gray-950 dark:text-white sm:text-2xl">
+                        {{ $greeting }}, {{ $user?->name }}
+                    </h2>
+                </div>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     Selamat datang di Dashboard Sistem Informasi Rapot.
                 </p>
             </div>
-
         </div>
 
-        {{-- ==============================
-             BAGIAN BAWAH: INFORMASI AKADEMIK
-             ============================== --}}
-        <div style="margin-top: 1.25rem; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 500;"
-            class="bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700/60 shadow-sm">
-
-            {{-- Tahun Ajaran --}}
+        <div class="mt-5 flex flex-wrap items-center gap-2 rounded-xl bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10 sm:gap-3">
             @if ($academicYear)
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span
-                        style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;"
-                        class="text-blue-500 dark:text-blue-400">
-                        <x-filament::icon icon="heroicon-o-academic-cap" class="w-5 h-5" />
-                    </span>
-                    <span class="text-gray-600 dark:text-slate-300">TA: <strong
-                            class="text-gray-900 dark:text-white">{{ $academicYear }}</strong></span>
-                </div>
-                <span class="text-gray-300 dark:text-slate-600">|</span>
+                <x-filament::badge icon="heroicon-o-academic-cap" color="primary">
+                    TA: {{ $academicYear }}
+                </x-filament::badge>
             @endif
 
-            {{-- Semester --}}
             @if ($semester)
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span
-                        style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;"
-                        class="text-blue-500 dark:text-blue-400">
-                        <x-filament::icon icon="heroicon-o-book-open" class="w-5 h-5" />
-                    </span>
-                    <span class="text-gray-600 dark:text-slate-300">Semester: <strong
-                            class="text-gray-900 dark:text-white">{{ $semester }}</strong></span>
-                </div>
-                <span class="text-gray-300 dark:text-slate-600">|</span>
+                <x-filament::badge icon="heroicon-o-book-open" color="info">
+                    Semester: {{ $semester }}
+                </x-filament::badge>
             @endif
 
-            {{-- Tanggal --}}
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span
-                    style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;"
-                    class="text-blue-500 dark:text-blue-400">
-                    <x-filament::icon icon="heroicon-o-calendar" class="w-5 h-5" />
+            <x-filament::badge icon="heroicon-o-calendar" color="gray">
+                {{ $date }}
+            </x-filament::badge>
+
+            <x-filament::badge icon="heroicon-o-clock" color="success">
+                <span x-data="{ time: @js($time) }"
+                    x-init="const tz = @js($timezoneIdentifier); const read = () => { const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); return parts.find((p) => p.type === 'hour').value + '.' + parts.find((p) => p.type === 'minute').value; }; time = read(); setInterval(() => { time = read(); }, 30_000)">
+                    <span x-text="time"></span> {{ $timezone }}
                 </span>
-                <span class="text-gray-600 dark:text-slate-300">{{ $date }}</span>
-            </div>
-
-            <span class="text-gray-300 dark:text-slate-600">|</span>
-
-            {{-- Jam (Live dengan Alpine.js) --}}
-            <div style="display: flex; align-items: center; gap: 0.5rem;" x-data="{ time: '{{ $time }}' }"
-                x-init="setInterval(() => {
-                    const now = new Date();
-                    const h = String(now.getHours()).padStart(2, '0');
-                    const m = String(now.getMinutes()).padStart(2, '0');
-                    time = h + '.' + m;
-                }, 1000)">
-                <span
-                    style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;"
-                    class="text-blue-500 dark:text-blue-400">
-                    <x-filament::icon icon="heroicon-o-clock" class="w-5 h-5" />
-                </span>
-                <span class="text-gray-600 dark:text-slate-300"><strong class="text-gray-900 dark:text-white"
-                        x-text="time"></strong> {{ $timezone }}</span>
-            </div>
-
+            </x-filament::badge>
         </div>
-
     </x-filament::section>
 </x-filament-widgets::widget>

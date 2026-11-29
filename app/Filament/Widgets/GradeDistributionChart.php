@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\DashboardService;
+use Filament\Support\Colors\Color;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Auth;
 
@@ -10,29 +11,35 @@ class GradeDistributionChart extends ChartWidget
 {
     protected ?string $heading = 'Distribusi Nilai';
 
-    // Tambahkan baris ini agar tingginya persis sama dengan grafik batang
     protected ?string $maxHeight = '275px';
 
     public function getColumnSpan(): int|string|array
     {
         return [
             'default' => 'full',
-            'md' => 6,
-            'xl' => 6, // Seimbangkan menjadi 6 kolom (50% layar)
+            'md' => 2,
+            'xl' => 6,
         ];
     }
 
     protected function getData(): array
     {
-        $chartData = app(DashboardService::class)->getAdminCharts();
+        /** @var array{learner_by_program: array<string, int>, grade_distribution: array<string, int>} $chartData */
+        $chartData = once(fn (): array => app(DashboardService::class)->getAdminCharts());
         $gradeDistribution = $chartData['grade_distribution'];
+        $palette = [Color::Emerald[500], Color::Blue[500], Color::Amber[500], Color::Red[500], Color::Purple[500], Color::Sky[500]];
+        $backgroundColors = [];
+
+        foreach (array_values($gradeDistribution) as $index => $value) {
+            $backgroundColors[] = $palette[$index % count($palette)];
+        }
 
         return [
             'datasets' => [
                 [
-                    'label' => 'Jumlah Warga Belajar',
+                    'label' => 'Jumlah Nilai',
                     'data' => array_values($gradeDistribution),
-                    'backgroundColor' => ['#22c55e', '#3b82f6', '#eab308', '#ef4444', '#a855f7'],
+                    'backgroundColor' => $backgroundColors,
                 ],
             ],
             'labels' => array_keys($gradeDistribution),
@@ -47,6 +54,8 @@ class GradeDistributionChart extends ChartWidget
     protected function getOptions(): array
     {
         return [
+            'responsive' => true,
+            'maintainAspectRatio' => false,
             'plugins' => [
                 'legend' => [
                     'display' => true,
@@ -55,7 +64,6 @@ class GradeDistributionChart extends ChartWidget
                 ],
             ],
             'cutout' => '65%',
-            'maintainAspectRatio' => false, // Pastikan lingkaran tidak membesar sendiri
         ];
     }
 

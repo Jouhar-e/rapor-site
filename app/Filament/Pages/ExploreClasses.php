@@ -81,6 +81,7 @@ class ExploreClasses extends Page
     public function filterForm(Schema $schema): Schema
     {
         return $schema
+            ->columns(['default' => 1, 'md' => 4])
             ->components([
                 Select::make('academic_year_id')
                     ->label('Tahun Ajaran')

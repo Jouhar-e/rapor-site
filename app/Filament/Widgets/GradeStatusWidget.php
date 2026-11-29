@@ -40,50 +40,69 @@ class GradeStatusWidget extends Widget
 
         $classes = Classes::where('status', 'aktif')
             ->with('program', 'phase')
-            ->get()
-            ->map(function ($class) use ($activeSemester) {
-                $learnerIds = ClassLearner::where('class_id', $class->id)
-                    ->where('academic_year_id', $activeSemester->academic_year_id)
-                    ->pluck('learner_id');
+            ->get();
 
-                $totalLearners = $learnerIds->count();
+        $learnersByClass = ClassLearner::whereIn('class_id', $classes->pluck('id'))
+            ->where('academic_year_id', $activeSemester->academic_year_id)
+            ->get(['class_id', 'learner_id'])
+            ->groupBy('class_id');
 
-                $grades = Grade::whereIn('learner_id', $learnerIds)
-                    ->where('semester_id', $activeSemester->id)
-                    ->selectRaw('learner_id, status, count(*) as total')
-                    ->groupBy('learner_id', 'status')
-                    ->get();
+        $learnerIds = $learnersByClass->flatten()->pluck('learner_id')->unique()->filter()->all();
 
-                $statuses = $grades->groupBy('status')->map->count();
-                $published = $statuses->get('published', 0);
-                $draft = $statuses->get('draft', 0);
-                $locked = $statuses->get('locked', 0);
-                $completed = $published + $locked;
+        $gradeStatuses = Grade::whereIn('learner_id', $learnerIds)
+            ->where('semester_id', $activeSemester->id)
+            ->get(['learner_id', 'status'])
+            ->groupBy('learner_id');
 
-                $completedLearners = $grades->whereIn('status', ['published', 'locked'])->pluck('learner_id')->unique()->count();
-                $draftLearners = $grades->where('status', 'draft')->pluck('learner_id')->unique()->count();
-                $notStarted = max(0, $totalLearners - $completedLearners - $draftLearners);
+        $rows = $classes->map(function ($class) use ($learnersByClass, $gradeStatuses) {
+            $ids = $learnersByClass->get($class->id, collect())
+                ->pluck('learner_id')
+                ->unique()
+                ->filter()
+                ->values();
 
-                $percentage = $totalLearners > 0 ? round(($completedLearners / $totalLearners) * 100) : 0;
+            $totalLearners = $ids->count();
+            $statusesByLearner = $gradeStatuses->only($ids->all());
 
-                return [
-                    'id' => $class->id,
-                    'name' => $class->name,
-                    'program' => $class->program?->name,
-                    'phase' => $class->phase?->name,
-                    'total_learners' => $totalLearners,
-                    'completed' => $completedLearners,
-                    'draft' => $draftLearners,
-                    'not_started' => $notStarted,
-                    'percentage' => $percentage,
-                    'status' => $percentage >= 100 ? 'complete' : ($percentage > 0 ? 'partial' : 'empty'),
-                ];
-            })
-            ->sortByDesc('percentage')
-            ->values();
+            $completedLearners = $statusesByLearner->filter(
+                fn ($rows) => $rows->pluck('status')->intersect(['published', 'locked'])->isNotEmpty()
+            )->count();
+
+            $draftLearners = $statusesByLearner->filter(
+                fn ($rows) => $rows->pluck('status')->contains('draft')
+                    && $rows->pluck('status')->intersect(['published', 'locked'])->isEmpty()
+            )->count();
+
+            $notStarted = max(0, $totalLearners - $completedLearners - $draftLearners);
+            $percentage = $totalLearners > 0 ? round(($completedLearners / $totalLearners) * 100) : 0;
+
+            $status = match (true) {
+                $percentage >= 100 => 'complete',
+                $percentage > 0 => 'partial',
+                default => 'empty',
+            };
+
+            return [
+                'id' => $class->id,
+                'name' => $class->name,
+                'program' => $class->program?->name,
+                'phase' => $class->phase?->name,
+                'total_learners' => $totalLearners,
+                'completed' => $completedLearners,
+                'draft' => $draftLearners,
+                'not_started' => $notStarted,
+                'percentage' => $percentage,
+                'status' => $status,
+                'status_color' => match ($status) {
+                    'complete' => 'success',
+                    'partial' => 'warning',
+                    default => 'gray',
+                },
+            ];
+        })->sortByDesc('percentage')->values();
 
         return [
-            'classes' => $classes,
+            'classes' => $rows,
             'semesterName' => $activeSemester->name,
         ];
     }

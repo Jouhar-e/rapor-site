@@ -26,6 +26,9 @@ class ProgressAbsensiWidget extends Widget
 
     protected function getViewData(): array
     {
-        return app(DashboardService::class)->getAdminProgress()['attendance'];
+        /** @var array{grade: array<string, mixed>, attendance: array<string, mixed>} $progress */
+        $progress = once(fn (): array => app(DashboardService::class)->getAdminProgress());
+
+        return $progress['attendance'];
     }
 }

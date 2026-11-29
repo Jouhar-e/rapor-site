@@ -4,90 +4,70 @@
 
 <div class="space-y-6">
     @if (empty($previewData))
-        <div class="text-center text-gray-500 py-8">
-            Belum ada data review. Silakan selesaikan mapping kelas terlebih dahulu.
-        </div>
+        <x-filament::empty-state compact icon="heroicon-o-eye" heading="Belum ada data review."
+            description="Selesaikan mapping kelas terlebih dahulu." />
     @else
         @php
             $total = collect($previewData)->sum('count');
         @endphp
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div class="bg-success-50 dark:bg-success-950 rounded-xl p-4 border border-success-200 dark:border-success-800">
-                <p class="text-3xl font-bold text-success-600 dark:text-success-400">{{ $total }}</p>
-                <p class="text-sm text-success-700 dark:text-success-300 mt-1">Total Warga Belajar</p>
-            </div>
-            <div class="bg-info-50 dark:bg-info-950 rounded-xl p-4 border border-info-200 dark:border-info-800">
-                <p class="text-3xl font-bold text-info-600 dark:text-info-400">{{ count($previewData) }}</p>
-                <p class="text-sm text-info-700 dark:text-info-300 mt-1">Mapping Kelas</p>
-            </div>
-            <div class="bg-primary-50 dark:bg-primary-950 rounded-xl p-4 border border-primary-200 dark:border-primary-800">
-                <p class="text-sm font-medium text-primary-700 dark:text-primary-300">Tahun Ajaran</p>
-                <p class="text-lg font-bold text-primary-600 dark:text-primary-400 mt-1">{{ $this->summary['source_year'] ?? '-' }} → {{ $this->summary['dest_year'] ?? '-' }}</p>
-            </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <x-filament::callout color="success" icon="heroicon-o-users" :heading="(string) $total"
+                description="Total Warga Belajar" />
+            <x-filament::callout color="info" icon="heroicon-o-arrows-right-left" :heading="(string) count($previewData)"
+                description="Mapping Kelas" />
+            <x-filament::callout color="primary" icon="heroicon-o-calendar"
+                :heading="($this->summary['source_year'] ?? '-').' → '.($this->summary['dest_year'] ?? '-')"
+                description="Tahun Ajaran" />
         </div>
 
         @foreach ($previewData as $item)
-            <div class="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
-                    <div class="flex items-center justify-between flex-wrap gap-3">
-                        <div class="flex items-center gap-3">
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                                {{ $item['source_class']->name }}
-                            </span>
-                            <x-filament::icon alias="heroicon-o-arrow-right" class="h-5 w-5 text-gray-400" />
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
-                                {{ $item['destination_class']->name }}
-                            </span>
-                        </div>
-                        <div class="bg-white dark:bg-gray-800 rounded-lg px-4 py-1.5 border border-gray-200 dark:border-gray-600">
-                            <span class="text-lg font-bold text-gray-900 dark:text-white">{{ $item['count'] }}</span>
-                            <span class="text-xs text-gray-500 dark:text-gray-400 ml-1">Warga Belajar</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="px-6 py-3">
-                    @if ($item['count'] > 0)
-                        <table class="w-full text-sm">
-                            <thead>
-                                <tr class="text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
-                                    <th class="py-3 pr-4">NIS</th>
-                                    <th class="py-3 pr-4">Nama</th>
-                                    <th class="py-3 pr-4">Program</th>
-                                    <th class="py-3 text-right">Status</th>
+            <x-filament::section compact>
+                <x-slot name="heading">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <x-filament::badge color="info">{{ $item['source_class']->name }}</x-filament::badge>
+                        <x-filament::icon icon="heroicon-o-arrow-right" class="h-4 w-4 text-gray-400" />
+                        <x-filament::badge color="success">{{ $item['destination_class']->name }}</x-filament::badge>
+                    </span>
+                </x-slot>
+                <x-slot name="description">Pemetaan kenaikan kelas</x-slot>
+                <x-slot name="afterHeader">
+                    <x-filament::badge color="gray">
+                        {{ $item['count'] }} Warga Belajar
+                    </x-filament::badge>
+                </x-slot>
+
+                @if ($item['count'] > 0)
+                    <div class="overflow-x-auto rounded-lg ring-1 ring-gray-950/5 dark:ring-white/10">
+                        <table class="fi-ta-table w-full min-w-[32rem] text-sm">
+                            <thead class="bg-gray-50/80 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:bg-white/5 dark:text-gray-400">
+                                <tr>
+                                    <th class="px-3 py-2.5 text-start">NIS</th>
+                                    <th class="px-3 py-2.5 text-start">Nama</th>
+                                    <th class="px-3 py-2.5 text-start">Program</th>
+                                    <th class="px-3 py-2.5 text-end">Status</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-50 dark:divide-gray-800">
+                            <tbody class="divide-y divide-gray-200 bg-white dark:divide-white/10 dark:bg-gray-900">
                                 @foreach ($item['learners'] as $learner)
-                                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                                        <td class="py-3 pr-4">
-                                            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ $learner->nis ?? '-' }}</span>
+                                    <tr class="transition hover:bg-gray-50 dark:hover:bg-white/5">
+                                        <td class="px-3 py-2.5 font-mono text-xs text-gray-500 dark:text-gray-400">{{ $learner->nis ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 font-medium text-gray-950 dark:text-white">{{ $learner->name }}</td>
+                                        <td class="px-3 py-2.5">
+                                            <x-filament::badge color="gray" size="sm">{{ $learner->program?->name ?? '-' }}</x-filament::badge>
                                         </td>
-                                        <td class="py-3 pr-4">
-                                            <span class="font-medium text-gray-900 dark:text-white">{{ $learner->name }}</span>
-                                        </td>
-                                        <td class="py-3 pr-4">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
-                                                {{ $learner->program?->name ?? '-' }}
-                                            </span>
-                                        </td>
-                                        <td class="py-3 text-right">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
-                                                Aktif
-                                            </span>
+                                        <td class="px-3 py-2.5 text-end">
+                                            <x-filament::badge color="success" size="sm">Aktif</x-filament::badge>
                                         </td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
-                    @else
-                        <div class="flex items-center justify-center py-8 text-gray-400 dark:text-gray-500">
-                            <x-filament::icon alias="heroicon-o-user-group" class="h-8 w-8 mr-2" />
-                            <span class="text-sm">Tidak ada warga belajar aktif di kelas ini.</span>
-                        </div>
-                    @endif
-                </div>
-            </div>
+                    </div>
+                @else
+                    <x-filament::empty-state compact icon="heroicon-o-user-group" heading="Tidak ada warga belajar aktif di kelas ini." />
+                @endif
+            </x-filament::section>
         @endforeach
     @endif
 </div>

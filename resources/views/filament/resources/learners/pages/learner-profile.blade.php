@@ -3,101 +3,102 @@
         $cl = $currentClassLearner;
     @endphp
 
-    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem;">
-
-        {{-- LEFT: Learner Info Card --}}
-        <x-filament::section style="height: 100%;">
-            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1rem;">
-                <div style="display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 9999px; background-color: #e0e7ff; color: #4f46e5; font-size: 1.5rem; font-weight: bold;">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <x-filament::section class="h-full" icon="heroicon-o-user" heading="Profil Peserta Didik">
+            <div class="flex flex-col items-center gap-4 text-center">
+                <div
+                    class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xl font-bold text-primary-600 ring-1 ring-primary-200 dark:bg-primary-950/50 dark:text-primary-400 dark:ring-primary-800/50">
                     {{ substr($learner->name, 0, 2) }}
                 </div>
-                <div>
-                    <h3 style="font-size: 1.125rem; font-weight: 600; margin: 0;">{{ $learner->name }}</h3>
-                    <p style="font-size: 0.8125rem; color: #6b7280; margin: 0.25rem 0 0 0;">
+                <div class="min-w-0">
+                    <h3 class="truncate text-base font-semibold text-gray-950 dark:text-white">{{ $learner->name }}</h3>
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                         {{ $learner->nis }} / {{ $learner->nisn ?? '-' }}
                     </p>
                 </div>
-                <div style="width: 100%; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.8125rem; color: #374151;">
-                    <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Program</span>
-                        <span style="font-weight: 500;">{{ $learner->program?->name ?? '-' }}</span>
+
+                <dl class="w-full divide-y divide-gray-200/70 text-start text-sm dark:divide-white/10">
+                    <div class="flex items-center justify-between gap-4 py-2.5">
+                        <dt class="text-gray-500 dark:text-gray-400">Program</dt>
+                        <dd class="text-end font-medium text-gray-950 dark:text-white">{{ $learner->program?->name ?? '-' }}</dd>
                     </div>
                     @if ($cl)
-                    <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Kelas</span>
-                        <span style="font-weight: 500;">{{ $cl->classes?->name ?? '-' }}</span>
-                    </div>
+                        <div class="flex items-center justify-between gap-4 py-2.5">
+                            <dt class="text-gray-500 dark:text-gray-400">Kelas</dt>
+                            <dd class="text-end font-medium text-gray-950 dark:text-white">{{ $cl->classes?->name ?? '-' }}</dd>
+                        </div>
                     @endif
                     @if ($cl?->academicYear)
-                    <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Tahun Ajaran</span>
-                        <span style="font-weight: 500;">{{ $cl->academicYear->name }}</span>
-                    </div>
+                        <div class="flex items-center justify-between gap-4 py-2.5">
+                            <dt class="text-gray-500 dark:text-gray-400">Tahun Ajaran</dt>
+                            <dd class="text-end font-medium text-gray-950 dark:text-white">{{ $cl->academicYear->name }}</dd>
+                        </div>
                     @endif
-                    <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Jenis Kelamin</span>
-                        <span style="font-weight: 500;">{{ $learner->gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</span>
+                    <div class="flex items-center justify-between gap-4 py-2.5">
+                        <dt class="text-gray-500 dark:text-gray-400">Jenis Kelamin</dt>
+                        <dd class="text-end font-medium text-gray-950 dark:text-white">
+                            {{ $learner->gender === 'L' ? 'Laki-laki' : 'Perempuan' }}
+                        </dd>
                     </div>
-                    <div style="display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid #f3f4f6;">
-                        <span style="color: #6b7280;">Status</span>
-                        <span style="font-weight: 500;">{{ ucfirst($learner->status ?? 'aktif') }}</span>
+                    <div class="flex items-center justify-between gap-4 py-2.5">
+                        <dt class="text-gray-500 dark:text-gray-400">Status</dt>
+                        <dd class="text-end">
+                            <x-filament::badge :color="$learner->status === 'alumni' ? 'gray' : 'success'" size="sm">
+                                {{ ucfirst($learner->status ?? 'aktif') }}
+                            </x-filament::badge>
+                        </dd>
                     </div>
-                </div>
+                </dl>
             </div>
         </x-filament::section>
 
-        {{-- RIGHT: Tabs / Content --}}
-        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-
-            {{-- Semester Filter --}}
-            <x-filament::section>
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <span style="font-size: 0.875rem; font-weight: 500; color: #374151;">Filter Semester:</span>
-                    <select wire:model.live="semester_id" style="padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem; font-size: 0.875rem; background-color: white;">
+        <div class="flex flex-col gap-6 lg:col-span-2">
+            <x-filament::section compact icon="heroicon-o-funnel" heading="Filter Semester">
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="semester_id">
                         <option value="">Semua Semester</option>
                         @foreach ($semesters as $sem)
                             <option value="{{ $sem->id }}">{{ $sem->academicYear->name }} - {{ $sem->name }}</option>
                         @endforeach
-                    </select>
-                </div>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
             </x-filament::section>
 
-            {{-- Grades Table --}}
-            <x-filament::section heading="Nilai Akademik" icon="heroicon-o-document-text" collapsible>
+            <x-filament::section icon="heroicon-o-document-text" heading="Nilai Akademik" collapsible>
                 @if ($grades->isEmpty())
-                    <p style="font-size: 0.875rem; color: #9ca3af; text-align: center; padding: 1rem;">Belum ada nilai.</p>
+                    <x-filament::empty-state compact icon="heroicon-o-document-text" heading="Belum ada nilai." />
                 @else
-                    <div style="overflow-x: auto;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.8125rem;">
-                            <thead>
-                                <tr style="background-color: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left; font-weight: 600; color: #374151;">Mapel</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">Tugas</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">PTS</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">PAS</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">Praktik</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">Akhir</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">Predikat</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600; color: #374151;">Status</th>
+                    <div class="fi-ta-ctn overflow-x-auto">
+                        <table class="fi-ta-table w-full min-w-[44rem] text-sm">
+                            <thead class="bg-gray-50/80 dark:bg-white/5">
+                                <tr>
+                                    @foreach (['Mapel', 'Tugas', 'PTS', 'PAS', 'Praktik', 'Akhir', 'Predikat', 'Status'] as $header)
+                                        <th
+                                            class="whitespace-nowrap px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 {{ in_array($header, ['Tugas', 'PTS', 'PAS', 'Praktik', 'Akhir', 'Predikat', 'Status'], true) ? 'text-center' : 'text-start' }}">
+                                            {{ $header }}
+                                        </th>
+                                    @endforeach
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody class="divide-y divide-gray-200/70 dark:divide-white/10">
                                 @foreach ($grades as $grade)
-                                <tr style="border-bottom: 1px solid #f3f4f6;">
-                                    <td style="padding: 0.5rem 0.75rem; font-weight: 500;">{{ $grade->subject?->name ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ $grade->task_score ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ $grade->pts_score ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ $grade->pas_score ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ $grade->practice_score ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 600;">{{ $grade->final_score ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ $grade->predicate ?? '-' }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; text-align: center;">
-                                        <span style="padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600;
-                                            {{ $grade->status === 'published' ? 'background-color: #d1fae5; color: #059669;' : ($grade->status === 'locked' ? 'background-color: #dbeafe; color: #2563eb;' : 'background-color: #fef3c7; color: #d97706;') }}">
-                                            {{ ucfirst($grade->status) }}
-                                        </span>
-                                    </td>
-                                </tr>
+                                    <tr class="transition hover:bg-gray-50 dark:hover:bg-white/5">
+                                        <td class="whitespace-nowrap px-3 py-2.5 font-medium text-gray-950 dark:text-white">
+                                            {{ $grade->subject?->name ?? '-' }}
+                                        </td>
+                                        <td class="px-3 py-2.5 text-center text-gray-700 dark:text-gray-300">{{ $grade->task_score ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center text-gray-700 dark:text-gray-300">{{ $grade->pts_score ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center text-gray-700 dark:text-gray-300">{{ $grade->pas_score ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center text-gray-700 dark:text-gray-300">{{ $grade->practice_score ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center font-semibold text-gray-950 dark:text-white">{{ $grade->final_score ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center text-gray-700 dark:text-gray-300">{{ $grade->predicate ?? '-' }}</td>
+                                        <td class="px-3 py-2.5 text-center">
+                                            <x-filament::badge size="sm"
+                                                :color="match ($grade->status) { 'published' => 'success', 'locked' => 'info', default => 'warning' }">
+                                                {{ ucfirst($grade->status ?? 'draft') }}
+                                            </x-filament::badge>
+                                        </td>
+                                    </tr>
                                 @endforeach
                             </tbody>
                         </table>
@@ -105,46 +106,41 @@
                 @endif
             </x-filament::section>
 
-            {{-- Attendance Summary --}}
-            <x-filament::section heading="Ringkasan Absensi" icon="heroicon-o-clipboard-document-check" collapsible>
+            <x-filament::section icon="heroicon-o-clipboard-document-check" heading="Ringkasan Absensi" collapsible>
                 @if ($attendanceSummary['total'] === 0)
-                    <p style="font-size: 0.875rem; color: #9ca3af; text-align: center; padding: 1rem;">Belum ada data absensi.</p>
+                    <x-filament::empty-state compact icon="heroicon-o-clipboard-document-check"
+                        heading="Belum ada data absensi." />
                 @else
-                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;">
-                        <div style="text-align: center; padding: 0.75rem; background-color: #f0fdf4; border-radius: 0.5rem; border: 1px solid #dcfce7;">
-                            <span style="font-size: 1.25rem; font-weight: 700; color: #16a34a;">{{ $attendanceSummary['sick'] }}</span>
-                            <p style="font-size: 0.75rem; color: #6b7280; margin: 0.25rem 0 0 0;">Sakit</p>
-                        </div>
-                        <div style="text-align: center; padding: 0.75rem; background-color: #fefce8; border-radius: 0.5rem; border: 1px solid #fef08a;">
-                            <span style="font-size: 1.25rem; font-weight: 700; color: #ca8a04;">{{ $attendanceSummary['permission'] }}</span>
-                            <p style="font-size: 0.75rem; color: #6b7280; margin: 0.25rem 0 0 0;">Izin</p>
-                        </div>
-                        <div style="text-align: center; padding: 0.75rem; background-color: #fef2f2; border-radius: 0.5rem; border: 1px solid #fecaca;">
-                            <span style="font-size: 1.25rem; font-weight: 700; color: #dc2626;">{{ $attendanceSummary['absent'] }}</span>
-                            <p style="font-size: 0.75rem; color: #6b7280; margin: 0.25rem 0 0 0;">Alpha</p>
-                        </div>
-                        <div style="text-align: center; padding: 0.75rem; background-color: #f3f4f6; border-radius: 0.5rem; border: 1px solid #e5e7eb;">
-                            <span style="font-size: 1.25rem; font-weight: 700; color: #4b5563;">{{ $attendanceSummary['total'] }}</span>
-                            <p style="font-size: 0.75rem; color: #6b7280; margin: 0.25rem 0 0 0;">Total</p>
-                        </div>
+                    <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <x-filament::callout color="success" icon="heroicon-o-heart"
+                            :heading="(string) $attendanceSummary['sick']" description="Sakit" />
+                        <x-filament::callout color="warning" icon="heroicon-o-information-circle"
+                            :heading="(string) $attendanceSummary['permission']" description="Izin" />
+                        <x-filament::callout color="danger" icon="heroicon-o-x-circle"
+                            :heading="(string) $attendanceSummary['absent']" description="Alpha" />
+                        <x-filament::callout color="gray" icon="heroicon-o-calculator"
+                            :heading="(string) $attendanceSummary['total']" description="Total" />
                     </div>
                 @endif
             </x-filament::section>
 
-            {{-- Extracurriculars --}}
-            <x-filament::section heading="Ekstrakurikuler" icon="heroicon-o-star" collapsible>
+            <x-filament::section icon="heroicon-o-star" heading="Ekstrakurikuler" collapsible>
                 @if ($extracurriculars->isEmpty())
-                    <p style="font-size: 0.875rem; color: #9ca3af; text-align: center; padding: 1rem;">Belum ada kegiatan ekstrakurikuler.</p>
+                    <x-filament::empty-state compact icon="heroicon-o-star"
+                        heading="Belum ada kegiatan ekstrakurikuler." />
                 @else
-                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div class="space-y-2">
                         @foreach ($extracurriculars as $extra)
-                            <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; background-color: #f9fafb; border-radius: 0.5rem; border: 1px solid #e5e7eb;">
-                                <span style="font-weight: 500; font-size: 0.875rem;">{{ $extra->extracurricular?->name }}</span>
+                            <div
+                                class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-gray-50/80 px-4 py-3 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                                <span class="text-sm font-semibold text-gray-950 dark:text-white">
+                                    {{ $extra->extracurricular?->name ?? '-' }}
+                                </span>
                                 @if ($extra->score)
-                                    <span style="font-size: 0.75rem; color: #6b7280;">Nilai: {{ $extra->score }}</span>
+                                    <x-filament::badge color="primary" size="sm">Nilai: {{ $extra->score }}</x-filament::badge>
                                 @endif
                                 @if ($extra->description)
-                                    <span style="font-size: 0.75rem; color: #9ca3af;">{{ $extra->description }}</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ $extra->description }}</span>
                                 @endif
                             </div>
                         @endforeach
@@ -152,19 +148,21 @@
                 @endif
             </x-filament::section>
 
-            {{-- Homeroom Notes --}}
-            <x-filament::section heading="Catatan Wali Kelas" icon="heroicon-o-document-text" collapsible>
+            <x-filament::section icon="heroicon-o-document-text" heading="Catatan Wali Kelas" collapsible>
                 @if ($homeroomNotes->isEmpty())
-                    <p style="font-size: 0.875rem; color: #9ca3af; text-align: center; padding: 1rem;">Belum ada catatan wali kelas.</p>
+                    <x-filament::empty-state compact icon="heroicon-o-document-text"
+                        heading="Belum ada catatan wali kelas." />
                 @else
-                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div class="space-y-3">
                         @foreach ($homeroomNotes as $note)
-                            <div style="padding: 0.75rem; background-color: #f9fafb; border-radius: 0.5rem; border: 1px solid #e5e7eb;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
-                                    <span style="font-size: 0.75rem; font-weight: 600; color: #374151;">{{ $note->semester?->name ?? '-' }}</span>
-                                    <span style="font-size: 0.75rem; color: #9ca3af;">{{ $note->created_at?->format('d M Y') }}</span>
+                            <div class="rounded-lg bg-gray-50/80 p-4 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                                <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                                    <x-filament::badge color="gray" size="sm">{{ $note->semester?->name ?? '-' }}</x-filament::badge>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                                        {{ $note->created_at?->format('d M Y') }}
+                                    </span>
                                 </div>
-                                <p style="font-size: 0.875rem; color: #4b5563; margin: 0; line-height: 1.5;">
+                                <p class="text-sm leading-relaxed text-gray-700 dark:text-gray-300">
                                     {{ $note->notes ?? $note->description ?? '-' }}
                                 </p>
                             </div>
@@ -172,7 +170,6 @@
                     </div>
                 @endif
             </x-filament::section>
-
         </div>
     </div>
 </x-filament-panels::page>

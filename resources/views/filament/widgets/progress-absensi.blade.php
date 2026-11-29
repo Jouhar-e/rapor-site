@@ -1,91 +1,36 @@
 <x-filament-widgets::widget>
-    <x-filament::section style="height: 100%;">
-
-        {{-- ==============================
-             BAGIAN HEADER & PERSENTASE
-             ============================== --}}
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
-
-            <div style="display: flex; align-items: center; gap: 1rem;">
-                {{-- Kotak Ikon (Warna Biru - Info) --}}
-                <div style="display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                    class="bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800/50 dark:text-blue-400">
-                    <span
-                        style="width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;">
-                        <x-filament::icon icon="heroicon-o-clipboard-document-check" class="w-6 h-6" />
-                    </span>
+    <x-filament::section class="h-full">
+        <div class="flex items-center justify-between gap-4">
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-600 dark:bg-info-950/50 dark:text-info-400">
+                    <x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" />
                 </div>
-
-                {{-- Judul --}}
-                <div>
-                    <h3 style="font-size: 1rem; font-weight: 600; margin: 0;" class="text-gray-900 dark:text-white">
-                        Progress Absensi
-                    </h3>
-                    <p style="font-size: 0.875rem; margin: 0;" class="text-gray-500 dark:text-slate-400">
-                        Kelengkapan data absensi
-                    </p>
+                <div class="min-w-0">
+                    <h3 class="text-base font-semibold text-gray-950 dark:text-white">Progress Absensi</h3>
+                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Kelengkapan data absensi</p>
                 </div>
             </div>
 
-            {{-- Angka Persentase Besar --}}
-            <div>
-                <span style="font-size: 1.875rem; font-weight: 700;" class="text-gray-900 dark:text-white">
-                    {{ $percentage }}%
-                </span>
-            </div>
-
+            <span class="shrink-0 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $percentage }}%</span>
         </div>
 
-        {{-- ==============================
-             BAGIAN PROGRESS BAR
-             ============================== --}}
-        <div style="margin-top: 1.5rem;">
-            <div style="height: 10px; width: 100%; overflow: hidden; border-radius: 9999px; border-width: 1px; border-style: solid;"
-                class="bg-gray-100 border-gray-200 dark:bg-slate-700/80 dark:border-slate-600/50">
-                <div style="height: 100%; border-radius: 9999px; width: {{ $percentage }}%; transition: width 1s ease-out;"
-                    class="bg-blue-500 dark:bg-blue-400"></div>
-            </div>
+        <div class="mt-5 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+            <div class="h-full rounded-full bg-info-500 transition-[width] duration-700" style="width: {{ $percentage }}%"></div>
         </div>
 
-        {{-- ==============================
-             BAGIAN RINCIAN STATUS
-             ============================== --}}
-        <div style="margin-top: 1.5rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
-
-            {{-- Selesai --}}
-            <div style="display: flex; flex-direction: column; padding: 0.75rem 1rem; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                class="bg-gray-50 dark:bg-slate-800/80 border-gray-200 dark:border-slate-700/60">
-                <span style="font-size: 0.875rem; font-weight: 500;"
-                    class="text-gray-500 dark:text-slate-400">Selesai</span>
-                <span style="margin-top: 0.25rem; font-size: 1.125rem; font-weight: 700;"
-                    class="text-blue-600 dark:text-blue-400">
-                    {{ $completed }}
-                </span>
+        <div class="mt-5 grid grid-cols-3 gap-3">
+            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Selesai</p>
+                <p class="mt-1 text-lg font-semibold text-info-600 dark:text-info-400">{{ $completed }}</p>
             </div>
-
-            {{-- Tertunda --}}
-            <div style="display: flex; flex-direction: column; padding: 0.75rem 1rem; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                class="bg-gray-50 dark:bg-slate-800/80 border-gray-200 dark:border-slate-700/60">
-                <span style="font-size: 0.875rem; font-weight: 500;"
-                    class="text-gray-500 dark:text-slate-400">Tertunda</span>
-                <span style="margin-top: 0.25rem; font-size: 1.125rem; font-weight: 700;"
-                    class="text-amber-600 dark:text-amber-400">
-                    {{ $pending }}
-                </span>
+            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Tertunda</p>
+                <p class="mt-1 text-lg font-semibold text-warning-600 dark:text-warning-400">{{ $pending }}</p>
             </div>
-
-            {{-- Belum Mulai --}}
-            <div style="display: flex; flex-direction: column; padding: 0.75rem 1rem; border-radius: 0.75rem; border-width: 1px; border-style: solid;"
-                class="bg-gray-50 dark:bg-slate-800/80 border-gray-200 dark:border-slate-700/60">
-                <span style="font-size: 0.875rem; font-weight: 500;" class="text-gray-500 dark:text-slate-400">Belum
-                    Mulai</span>
-                <span style="margin-top: 0.25rem; font-size: 1.125rem; font-weight: 700;"
-                    class="text-gray-900 dark:text-white">
-                    {{ $not_started }}
-                </span>
+            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Belum Mulai</p>
+                <p class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">{{ $not_started }}</p>
             </div>
-
         </div>
-
     </x-filament::section>
 </x-filament-widgets::widget>
