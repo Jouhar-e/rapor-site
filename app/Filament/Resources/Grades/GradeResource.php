@@ -402,6 +402,7 @@ class GradeResource extends Resource
         }
 
         $options = Subject::query()
+            ->whereNotNull('class_id')
             ->when($classIds !== null, fn (Builder $query) => $query->whereIn('class_id', $classIds))
             ->orderBy('name')
             ->pluck('name', 'id')
@@ -436,7 +437,7 @@ class GradeResource extends Resource
             return [];
         }
 
-        return Subject::whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->toArray();
+        return Subject::whereIn('id', $ids)->whereNotNull('class_id')->orderBy('name')->pluck('name', 'id')->toArray();
     }
 
     public static function updateFinalScore(Get $get, Set $set): void

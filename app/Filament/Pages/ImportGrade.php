@@ -8,7 +8,6 @@ use App\Models\Classes;
 use App\Models\HomeroomTeacher;
 use App\Models\ImportHistory;
 use App\Models\Semester;
-use App\Models\Subject;
 use App\Services\ImportService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -78,7 +77,7 @@ class ImportGrade extends Page implements HasTable
                             ->required(),
                         Select::make('subject_id')
                             ->label('Mata Pelajaran')
-                            ->options(Subject::pluck('name', 'id'))
+                            ->options(fn (): array => GradeResource::getSubjectOptions())
                             ->required(),
                     ]),
                 FileUpload::make('file')
