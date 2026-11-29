@@ -25,7 +25,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class LearnerResource extends Resource
@@ -59,13 +58,13 @@ class LearnerResource extends Resource
                     ->label('NIS')
                     ->nullable()
                     ->live()
-                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->ignoreNulls())
+                    ->unique(ignoreRecord: true)
                     ->helperText('Boleh kosong. Jika NIS dan NISN kosong, isi tanggal lahir dan nama ibu.'),
                 TextInput::make('nisn')
                     ->label('NISN')
                     ->nullable()
                     ->live()
-                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->ignoreNulls()),
+                    ->unique(ignoreRecord: true),
                 TextInput::make('name')
                     ->label('Nama Lengkap')
                     ->required()
