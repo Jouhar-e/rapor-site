@@ -2,702 +2,707 @@
 
 @section('content')
 
-<style>
-    /* ==========================================
-   HEADER RAPOR
-========================================== */
-
-    .header {
-        width: 100%;
-        border-collapse: collapse;
-        margin-bottom: 8mm;
-    }
-
-    .header td {
-        border: none;
-        vertical-align: top;
-    }
-
-    .header-left {
-        width: 68%;
-        padding-right: 10mm;
-    }
-
-    .header-right {
-        width: 32%;
-    }
-
-    .header-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .header-table td {
-        border: none;
-        padding: 2px 0;
-        font-size: 10pt;
-        vertical-align: top;
-    }
-
-    .header-table .label {
-        width: 40mm;
-    }
-
-    .header-table .colon {
-        width: 4mm;
-        text-align: center;
-    }
-
-    .header-table .value {
-        width: auto;
-    }
-
-    .section-title {
-        font-size: 11pt;
-        font-weight: bold;
-        margin: 5mm 0 3mm;
-    }
-
-    /* ==========================================
-   TABEL NILAI
-========================================== */
-
-    .nilai {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9pt;
-    }
-
-    .nilai th,
-    .nilai td {
-        border: 1px solid #000;
-        padding: 5px;
-        vertical-align: top;
-    }
-
-    .nilai th {
-        text-align: center;
-        font-weight: bold;
-    }
-
-    .nilai .no {
-        width: 8mm;
-        text-align: center;
-        vertical-align: middle;
-        font-weight: bold;
-    }
-
-    .nilai .mapel {
-        width: 70mm;
-        vertical-align: middle;
-        text-align: left;
-    }
-
-    .nilai .nilai-akhir {
-        width: 20mm;
-        text-align: center;
-        vertical-align: middle;
-        font-weight: bold;
-        font-size: 11pt;
-    }
-
-    .nilai .deskripsi {
-        width: auto;
-    }
-
-    .group-title td {
-        font-weight: bold;
-        background: #f5f5f5;
-        text-align: left;
-    }
-
-    /* ==========================================
-   EKSTRAKURIKULER
-========================================== */
-
-    .ekskul-title {
-        margin-top: 8mm;
-        margin-bottom: 3mm;
-        font-size: 11pt;
-        font-weight: bold;
-    }
-
-    .ekskul {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9pt;
-    }
-
-    .ekskul th,
-    .ekskul td {
-        border: 1px solid #000;
-        padding: 5px;
-        vertical-align: top;
-    }
-
-    .ekskul th {
-        text-align: center;
-        font-weight: bold;
-    }
-
-    .ekskul .no {
-        width: 8mm;
-        text-align: center;
-        vertical-align: middle;
-        font-weight: bold;
-    }
-
-    .ekskul .nama {
-        width: 70mm;
-        vertical-align: middle;
-    }
-
-    .ekskul .predikat {
-        width: 22mm;
-        text-align: center;
-        vertical-align: middle;
-        font-weight: bold;
-        font-size: 11pt;
-    }
-
-    .ekskul .keterangan {
-        width: auto;
-    }
-
-    /* ==========================================
-   ABSENSI
-========================================== */
-
-    .absensi-title {
-        margin-top: 8mm;
-        margin-bottom: 3mm;
-        font-size: 11pt;
-        font-weight: bold;
-    }
-
-    .absensi {
-        width: 85mm;
-        border-collapse: collapse;
-        font-size: 9pt;
-    }
-
-    .absensi th,
-    .absensi td {
-        border: 1px solid #000;
-        padding: 5px;
-    }
-
-    .absensi th {
-        text-align: center;
-        font-weight: bold;
-    }
-
-    .absensi .label {
-        width: 60mm;
-    }
-
-    .absensi .jumlah {
-        width: 25mm;
-        text-align: center;
-    }
-
-    /* ==========================================
-   CATATAN WALI KELAS
-========================================== */
-
-    .catatan-title {
-        margin-top: 8mm;
-        margin-bottom: 3mm;
-        font-size: 11pt;
-        font-weight: bold;
-    }
-
-    .catatan-box {
-        width: 93%;
-        min-height: 27mm;
-        border: 1px solid #000;
-        padding: 5mm;
-        font-size: 10pt;
-        line-height: 1.5;
-        text-align: justify;
-    }
-
-    /* ==========================================
-   TANDA TANGAN
-========================================== */
-
-
-    .signature {
-        width: 100%;
-        margin-top: 12mm;
-        border-collapse: collapse;
-    }
-
-    .signature td {
-        border: none;
-        vertical-align: top;
-        font-size: 10pt;
-    }
-
-    .signature-space {
-        height: 25mm;
-    }
-
-    .signature-name {
-        display: inline-block;
-        font-weight: bold;
-        text-decoration: underline;
-    }
-
-    .signature-nip {
-        display: block;
-        margin-top: 2px;
-        font-size: 9pt;
-        text-align: left;
-    }
-</style>
-
-<div class="page">
-
-    <table class="header">
-
-        <tr>
-
-            <td class="header-left" width="70%">
-
-                <table class="header-table">
-
-                    <tr>
-                        <td class="label">Nama Satuan Pendidikan</td>
-                        <td class="colon">:</td>
-                        <td class="value"><strong>{{ strtoupper($school->name) }}</strong></td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Alamat</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $school->address }}, Kec. {{ $school->district }}, Kab. {{ $school->city }}</td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Nama Peserta Didik</td>
-                        <td class="colon">:</td>
-                        <td class="value"><strong>{{ strtoupper($learner->name) }}</strong></td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Nomor Induk / NISN</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $learner->nis }} / {{ $learner->nisn }}</td>
-                    </tr>
-
-                </table>
-
-            </td>
-
-            <td class="header-right">
-
-                <table class="header-table">
-
-                    <tr>
-                        <td class="label">Kelas</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $class->name }}</td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Semester</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $semester->name }}</td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Fase</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $phaseName }}</td>
-                    </tr>
-
-                    <tr>
-                        <td class="label">Tahun Pelajaran</td>
-                        <td class="colon">:</td>
-                        <td class="value">{{ $academicYear->name }}</td>
-                    </tr>
-
-                </table>
-
-            </td>
-
-        </tr>
-
-    </table>
-
-    <div class="section-title">
-        A. Nilai Akademik
-    </div>
-
-    {{-- ===========================
+    <style>
+        /* ==========================================
+               HEADER RAPOR
+            ========================================== */
+
+        .header {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8mm;
+        }
+
+        .header td {
+            border: none;
+            vertical-align: top;
+        }
+
+        .header-left {
+            width: 67%;
+            padding-right: 6mm;
+        }
+
+        .header-right {
+            width: 33%;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .header-table td {
+            border: none;
+            padding: 2px 0;
+            font-size: 10pt;
+            vertical-align: top;
+        }
+
+        .header-table .label {
+            width: 40mm;
+        }
+
+        .header-right .label {
+            width: 29mm;
+            white-space: nowrap;
+        }
+
+        .header-table .colon {
+            width: 4mm;
+            text-align: center;
+        }
+
+        .header-right .colon {
+            width: 3mm;
+        }
+
+        .header-table .value {
+            width: auto;
+        }
+
+        .header-right .value {
+            white-space: nowrap;
+        }
+
+        .section-title {
+            font-size: 11pt;
+            font-weight: bold;
+            margin: 5mm 0 3mm;
+        }
+
+        /* ==========================================
+               TABEL NILAI
+            ========================================== */
+
+        .nilai {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+
+        .nilai th,
+        .nilai td {
+            border: 1px solid #000;
+            padding: 5px;
+            vertical-align: top;
+        }
+
+        .nilai th {
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .nilai .no {
+            width: 8mm;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: bold;
+        }
+
+        .nilai .mapel {
+            width: 70mm;
+            vertical-align: middle;
+            text-align: left;
+        }
+
+        .nilai .nilai-akhir {
+            width: 20mm;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: bold;
+            font-size: 11pt;
+        }
+
+        .nilai .deskripsi {
+            width: auto;
+        }
+
+        .group-title td {
+            font-weight: bold;
+            background: #f5f5f5;
+            text-align: left;
+        }
+
+        /* ==========================================
+               EKSTRAKURIKULER
+            ========================================== */
+
+        .ekskul-title {
+            margin-top: 8mm;
+            margin-bottom: 3mm;
+            font-size: 11pt;
+            font-weight: bold;
+        }
+
+        .ekskul {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+
+        .ekskul th,
+        .ekskul td {
+            border: 1px solid #000;
+            padding: 5px;
+            vertical-align: top;
+        }
+
+        .ekskul th {
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .ekskul .no {
+            width: 8mm;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: bold;
+        }
+
+        .ekskul .nama {
+            width: 70mm;
+            vertical-align: middle;
+        }
+
+        .ekskul .predikat {
+            width: 22mm;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: bold;
+            font-size: 11pt;
+        }
+
+        .ekskul .keterangan {
+            width: auto;
+        }
+
+        /* ==========================================
+               ABSENSI
+            ========================================== */
+
+        .absensi-title {
+            margin-top: 8mm;
+            margin-bottom: 3mm;
+            font-size: 11pt;
+            font-weight: bold;
+        }
+
+        .absensi {
+            width: 85mm;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+
+        .absensi th,
+        .absensi td {
+            border: 1px solid #000;
+            padding: 5px;
+        }
+
+        .absensi th {
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .absensi .label {
+            width: 60mm;
+        }
+
+        .absensi .jumlah {
+            width: 25mm;
+            text-align: center;
+        }
+
+        /* ==========================================
+               CATATAN WALI KELAS
+            ========================================== */
+
+        .catatan-title {
+            margin-top: 8mm;
+            margin-bottom: 3mm;
+            font-size: 11pt;
+            font-weight: bold;
+        }
+
+        .catatan-box {
+            width: 93%;
+            min-height: 27mm;
+            border: 1px solid #000;
+            padding: 5mm;
+            font-size: 10pt;
+            line-height: 1.5;
+            text-align: justify;
+        }
+
+        /* ==========================================
+               TANDA TANGAN
+            ========================================== */
+
+        .signature {
+            width: 100%;
+            table-layout: fixed;
+            margin-top: 12mm;
+            border-collapse: collapse;
+        }
+
+        .signature td {
+            width: 33.33%;
+            padding-left: 6mm;
+            border: none;
+            vertical-align: top;
+            font-size: 10pt;
+        }
+
+        .signature-space {
+            height: 25mm;
+        }
+
+        .signature-name {
+            display: inline-block;
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        .signature-nip {
+            display: block;
+            margin-top: 2px;
+            font-size: 9pt;
+            text-align: left;
+        }
+        
+    </style>
+
+    <div class="page">
+
+        <table class="header">
+
+            <tr>
+
+                <td class="header-left">
+
+                    <table class="header-table">
+
+                        <tr>
+                            <td class="label">Nama Satuan Pendidikan</td>
+                            <td class="colon">:</td>
+                            <td class="value"><strong>{{ strtoupper($school->name) }}</strong></td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Alamat</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $school->address }}, Kec. {{ $school->district }}, Kab.
+                                {{ $school->city }}</td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Nama Peserta Didik</td>
+                            <td class="colon">:</td>
+                            <td class="value"><strong>{{ strtoupper($learner->name) }}</strong></td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Nomor Induk / NISN</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $learner->nis }} / {{ $learner->nisn }}</td>
+                        </tr>
+
+                    </table>
+
+                </td>
+
+                <td class="header-right">
+
+                    <table class="header-table">
+
+                        <tr>
+                            <td class="label">Kelas</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $class->name }}</td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Semester</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $semester->name }}</td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Fase</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $phaseName }}</td>
+                        </tr>
+
+                        <tr>
+                            <td class="label">Tahun Pelajaran</td>
+                            <td class="colon">:</td>
+                            <td class="value">{{ $academicYear->name }}</td>
+                        </tr>
+
+                    </table>
+
+                </td>
+
+            </tr>
+
+        </table>
+
+        <div class="section-title">
+            A. Nilai Akademik
+        </div>
+
+        {{-- ===========================
         TABEL NILAI
     =========================== --}}
 
-    <table class="nilai">
+        <table class="nilai">
 
-        <thead>
+            <thead>
 
-            <tr>
+                <tr>
 
-                <th class="no">
-                    No
-                </th>
+                    <th class="no">
+                        No
+                    </th>
 
-                <th class="mapel">
-                    Mata Pelajaran/Muatan Pemberdayaan dan Keterampilan
-                </th>
+                    <th class="mapel">
+                        Mata Pelajaran/Muatan Pemberdayaan dan Keterampilan
+                    </th>
 
-                <th class="nilai-akhir">
-                    Nilai
-                </th>
+                    <th class="nilai-akhir">
+                        Nilai
+                    </th>
 
-                <th class="deskripsi">
-                    Capaian Kompetensi
-                </th>
+                    <th class="deskripsi">
+                        Capaian Kompetensi
+                    </th>
 
-            </tr>
+                </tr>
 
-        </thead>
+            </thead>
 
-        <tbody>
+            <tbody>
 
-            @php
-            $no = 1;
-            @endphp
+                @php
+                    $no = 1;
+                @endphp
 
-            @forelse($groupedGrades as $groupName => $grades)
+                @forelse($groupedGrades as $groupName => $grades)
+                    @if ($groupName !== '_ungrouped')
+                        <tr class="group-title">
 
-            @if($groupName !== '_ungrouped')
+                            <td colspan="4">
 
-            <tr class="group-title">
+                                {{ $groupName }}
 
-                <td colspan="4">
+                            </td>
 
-                    {{ $groupName }}
+                        </tr>
+                    @endif
 
-                </td>
+                    @foreach ($grades as $grade)
+                        <tr>
 
-            </tr>
+                            <td class="no">
 
-            @endif
+                                {{ $no++ }}
 
-            @foreach($grades as $grade)
+                            </td>
 
-            <tr>
+                            <td class="mapel">
 
-                <td class="no">
+                                {{ $grade->subject?->name }}
 
-                    {{ $no++ }}
+                            </td>
 
-                </td>
+                            <td class="nilai-akhir">
 
-                <td class="mapel">
+                                {{ $grade->final_score !== null ? number_format($grade->final_score, 0) : '-' }}
 
-                    {{ $grade->subject?->name }}
+                            </td>
 
-                </td>
+                            <td>
 
-                <td class="nilai-akhir">
+                                {{ $grade->competency_description ?: '-' }}
 
-                    {{ $grade->final_score !== null ? number_format($grade->final_score,0) : '-' }}
+                            </td>
 
-                </td>
+                        </tr>
+                    @endforeach
 
-                <td>
+                @empty
 
-                    {{ $grade->competency_description ?: '-' }}
+                    <tr>
 
-                </td>
+                        <td colspan="4" style="text-align:center">
 
-            </tr>
+                            Belum ada data nilai
 
-            @endforeach
+                        </td>
 
-            @empty
+                    </tr>
+                @endforelse
 
-            <tr>
+            </tbody>
 
-                <td colspan="4" style="text-align:center">
+        </table>
 
-                    Belum ada data nilai
-
-                </td>
-
-            </tr>
-
-            @endforelse
-
-        </tbody>
-
-    </table>
-
-    {{-- ==========================================
+        {{-- ==========================================
         B. EKSTRAKURIKULER
     ========================================== --}}
-    <div class="ekskul-title" style="page-break-before: always;">
+        <div class="ekskul-title" style="page-break-before: always;">
 
-        B. Ekstrakurikuler
+            B. Ekstrakurikuler
 
-    </div>
+        </div>
 
-    <table class="ekskul">
+        <table class="ekskul">
 
-        <thead>
+            <thead>
 
-            <tr>
+                <tr>
 
-                <th class="no">
-                    No
-                </th>
+                    <th class="no">
+                        No
+                    </th>
 
-                <th class="nama">
-                    Kegiatan Ekstrakurikuler
-                </th>
+                    <th class="nama">
+                        Kegiatan Ekstrakurikuler
+                    </th>
 
-                <th class="predikat">
-                    Predikat
-                </th>
+                    <th class="predikat">
+                        Predikat
+                    </th>
 
-                <th class="keterangan">
-                    Keterangan
-                </th>
+                    <th class="keterangan">
+                        Keterangan
+                    </th>
 
-            </tr>
+                </tr>
 
-        </thead>
+            </thead>
 
-        <tbody>
+            <tbody>
 
-            @forelse($extracurriculars as $ekskul)
+                @forelse($extracurriculars as $ekskul)
+                    <tr>
 
-            <tr>
+                        <td class="no">
 
-                <td class="no">
+                            {{ $loop->iteration }}
 
-                    {{ $loop->iteration }}
+                        </td>
 
-                </td>
+                        <td class="nama">
 
-                <td class="nama">
+                            {{ $ekskul->extracurricular?->name ?? '-' }}
 
-                    {{ $ekskul->extracurricular?->name ?? '-' }}
+                        </td>
 
-                </td>
+                        <td class="predikat">
 
-                <td class="predikat">
+                            {{ $ekskul->predicate ?? '-' }}
 
-                    {{ $ekskul->predicate ?? '-' }}
+                        </td>
 
-                </td>
+                        <td>
 
-                <td>
+                            {{ $ekskul->description ?? '-' }}
 
-                    {{ $ekskul->description ?? '-' }}
+                        </td>
 
-                </td>
+                    </tr>
 
-            </tr>
+                @empty
 
-            @empty
+                    <tr>
 
-            <tr>
+                        <td colspan="4" style="text-align:center">
 
-                <td colspan="4" style="text-align:center">
+                            Tidak ada data ekstrakurikuler
 
-                    Tidak ada data ekstrakurikuler
+                        </td>
 
-                </td>
+                    </tr>
+                @endforelse
 
-            </tr>
+            </tbody>
 
-            @endforelse
+        </table>
 
-        </tbody>
-
-    </table>
-
-    {{-- ==========================================
+        {{-- ==========================================
      C. KETIDAKHADIRAN
 ========================================== --}}
 
-    <div class="absensi-title">
+        <div class="absensi-title">
 
-        C. Ketidakhadiran
+            C. Ketidakhadiran
 
-    </div>
+        </div>
 
-    <table class="absensi">
+        <table class="absensi">
 
-        <tr>
+            <tr>
 
-            <th class="label">
-                Keterangan
-            </th>
+                <th class="label">
+                    Keterangan
+                </th>
 
-            <th class="jumlah">
-                Hari
-            </th>
+                <th class="jumlah">
+                    Hari
+                </th>
 
-        </tr>
+            </tr>
 
-        <tr>
+            <tr>
 
-            <td>Sakit</td>
+                <td>Sakit</td>
 
-            <td class="jumlah">
+                <td class="jumlah">
 
-                {{ $attendance?->total_sick ?? 0 }}
+                    {{ $attendance?->total_sick ?? 0 }}
 
-            </td>
+                </td>
 
-        </tr>
+            </tr>
 
-        <tr>
+            <tr>
 
-            <td>Izin</td>
+                <td>Izin</td>
 
-            <td class="jumlah">
+                <td class="jumlah">
 
-                {{ $attendance?->total_permission ?? 0 }}
+                    {{ $attendance?->total_permission ?? 0 }}
 
-            </td>
+                </td>
 
-        </tr>
+            </tr>
 
-        <tr>
+            <tr>
 
-            <td>Tanpa Keterangan</td>
+                <td>Tanpa Keterangan</td>
 
-            <td class="jumlah">
+                <td class="jumlah">
 
-                {{ $attendance?->total_absent ?? 0 }}
+                    {{ $attendance?->total_absent ?? 0 }}
 
-            </td>
+                </td>
 
-        </tr>
+            </tr>
 
-    </table>
+        </table>
 
-    {{-- ==========================================
+        {{-- ==========================================
         D. CATATAN WALI KELAS
     ========================================== --}}
 
-    <div class="catatan-title">
+        <div class="catatan-title">
 
-        D. Catatan Wali Kelas
+            D. Catatan Wali Kelas
 
-    </div>
+        </div>
 
-    <div class="catatan-box">
+        <div class="catatan-box">
 
-        @if(!empty($homeroomNote?->note))
+            @if (!empty($homeroomNote?->note))
+                {{ $homeroomNote->note }}
+            @else
+                &nbsp;
+            @endif
 
-        {{ $homeroomNote->note }}
+        </div>
 
-        @else
-
-        &nbsp;
-
-        @endif
-
-    </div>
-
-    {{-- ==========================================
+        {{-- ==========================================
      TANDA TANGAN
 ========================================== --}}
 
-    <table class="signature">
+        <table class="signature">
 
-        <tr>
+            <tr>
 
-            <td class="parent">
-                <div class="signature-title">
-                    Mengetahui,
+                <td class="parent">
+                    <div class="signature-title">
+                        Mengetahui,
+                        <br>
+                        Orang Tua / Wali
+                    </div>
+                </td>
+
+                <td class="headmaster">
+
+                    <div class="signature-title">
+
+
+
+                        <br>
+
+                        Kepala {{ $school->name }}
+
+                    </div>
+
+                </td>
+
+                <td class="homeroom">
+                    {{ $school->city }},
+                    {{ \Carbon\Carbon::parse($printDate)->translatedFormat('d F Y') }}
                     <br>
-                    Orang Tua / Wali
-                </div>
-            </td>
+                    Wali Kelas
 
-            <td class="headmaster">
+                </td>
 
-                <div class="signature-title">
+            </tr>
 
+            <tr>
 
+                <td class="signature-space"></td>
 
-                    <br>
+                <td class="signature-space"></td>
 
-                    Kepala {{ $school->name }}
+                <td class="signature-space"></td>
 
-                </div>
+            </tr>
 
-            </td>
+            <tr>
 
-            <td class="homeroom">
-                {{ $school->city }},
-                {{ \Carbon\Carbon::parse($printDate)->translatedFormat('d F Y') }}
-                <br>
-                Wali Kelas
+                <td>
 
-            </td>
+                    <span class="signature-name">
 
-        </tr>
+                        (................................)
 
-        <tr>
+                    </span>
 
-            <td class="signature-space"></td>
+                </td>
 
-            <td class="signature-space"></td>
+                <td class="headmaster">
 
-            <td class="signature-space"></td>
+                    <div class="signature-name">
+                        {{ strtoupper($school->headmaster_name) }}
+                    </div>
 
-        </tr>
+                    <div class="signature-nip">
+                        NIP : {{ $school->headmaster_nip ?: '-' }}
+                    </div>
 
-        <tr>
+                </td>
 
-            <td>
+                <td class="homeroom">
 
-                <span class="signature-name">
+                    <div class="signature-name">
+                        {{ strtoupper($homeroomTeacher?->user?->name ?? '-') }}
+                    </div>
 
-                    (................................)
+                    <div class="signature-nip" style="text-align: left;">
+                        NIP : {{ $homeroomTeacherNip ?: '-' }}
+                    </div>
 
-                </span>
+                </td>
 
-            </td>
+            </tr>
 
-            <td class="headmaster">
+        </table>
 
-                <div class="signature-name">
-                    {{ strtoupper($school->headmaster_name) }}
-                </div>
-
-                <div class="signature-nip">
-                    NIP : {{ $school->headmaster_nip ?: '-' }}
-                </div>
-
-            </td>
-
-            <td class="homeroom">
-
-                <div class="signature-name">
-                    {{ strtoupper($homeroomTeacher?->user?->name ?? '-') }}
-                </div>
-
-                <div class="signature-nip" style="text-align: left;">
-                    NIP : {{ $homeroomTeacherNip ?: '-' }}
-                </div>
-
-            </td>
-
-        </tr>
-
-    </table>
-
-</div>
+    </div>
 
 @endsection
