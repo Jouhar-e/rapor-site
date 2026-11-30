@@ -1,35 +1,35 @@
 <x-filament-widgets::widget>
     <x-filament::section class="h-full">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center justify-between gap-4 border-b border-rapor-border pb-4">
             <div class="flex min-w-0 items-center gap-3">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-600 dark:bg-info-950/50 dark:text-info-400">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-rapor-accent/10 text-rapor-accent">
                     <x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" />
                 </div>
                 <div class="min-w-0">
-                    <h3 class="text-base font-semibold text-gray-950 dark:text-white">Progress Absensi</h3>
-                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Kelengkapan data absensi</p>
+                    <h2 class="font-display text-base font-semibold tracking-tight text-rapor-ink-primary">Progress Absensi</h2>
+                    <p class="mt-0.5 text-xs text-rapor-ink-secondary">Kelengkapan data absensi</p>
                 </div>
             </div>
 
-            <span class="shrink-0 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $percentage }}%</span>
+            <span class="shrink-0 font-mono text-2xl font-semibold tabular-nums text-rapor-ink-primary">{{ $percentage }}%</span>
         </div>
 
-        <div class="mt-5 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-            <div class="h-full rounded-full bg-info-500 transition-[width] duration-700" style="width: {{ $percentage }}%"></div>
+        <div class="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-rapor-border">
+            <div class="h-full rounded-full bg-rapor-accent transition-[width] duration-700" style="width: {{ $percentage }}%"></div>
         </div>
 
-        <div class="mt-5 grid grid-cols-3 gap-3">
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Selesai</p>
-                <p class="mt-1 text-lg font-semibold text-info-600 dark:text-info-400">{{ $completed }}</p>
+        <div class="mt-5 grid grid-cols-3 divide-x divide-rapor-border">
+            <div class="px-3 first:ps-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-rapor-ink-secondary">Selesai</p>
+                <p class="mt-1 font-mono text-lg font-semibold tabular-nums text-rapor-accent">{{ $completed }}</p>
             </div>
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Tertunda</p>
-                <p class="mt-1 text-lg font-semibold text-warning-600 dark:text-warning-400">{{ $pending }}</p>
+            <div class="px-3 text-center">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-rapor-ink-secondary">Tertunda</p>
+                <p class="mt-1 font-mono text-lg font-semibold tabular-nums text-rapor-ink-primary">{{ $pending }}</p>
             </div>
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Belum Mulai</p>
-                <p class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">{{ $not_started }}</p>
+            <div class="px-3 text-end last:pe-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-rapor-ink-secondary">Belum Mulai</p>
+                <p class="mt-1 font-mono text-lg font-semibold tabular-nums text-rapor-ink-primary">{{ $not_started }}</p>
             </div>
         </div>
     </x-filament::section>

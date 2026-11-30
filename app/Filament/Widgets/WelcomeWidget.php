@@ -83,6 +83,8 @@ class WelcomeWidget extends Widget
             'timezoneIdentifier' => $timezone,
             'academicYear' => $activeYear?->name,
             'semester' => $activeSemester?->name,
+            'canViewGrades' => $user?->can('grade.view') ?? false,
+            'canPrintReport' => ($user?->can('report.view') || $user?->can('learner-report.view')) ?? false,
         ];
     }
 

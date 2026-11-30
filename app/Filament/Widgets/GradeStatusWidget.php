@@ -93,11 +93,7 @@ class GradeStatusWidget extends Widget
                 'not_started' => $notStarted,
                 'percentage' => $percentage,
                 'status' => $status,
-                'status_color' => match ($status) {
-                    'complete' => 'success',
-                    'partial' => 'warning',
-                    default => 'gray',
-                },
+                'status_color' => $status === 'complete' ? 'primary' : 'gray',
             ];
         })->sortByDesc('percentage')->values();
 

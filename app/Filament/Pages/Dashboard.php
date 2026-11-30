@@ -4,9 +4,9 @@ namespace App\Filament\Pages;
 
 use App\Filament\Widgets\AcademicTimelineWidget;
 use App\Filament\Widgets\AdminCharts;
-use App\Filament\Widgets\AdminStatsCardsWidget;
 use App\Filament\Widgets\GradeDistributionChart;
 use App\Filament\Widgets\GradeStatusWidget;
+use App\Filament\Widgets\PopulationStripWidget;
 use App\Filament\Widgets\ProgressAbsensiWidget;
 use App\Filament\Widgets\ProgressNilaiWidget;
 use App\Filament\Widgets\QuickActionsWidget;
@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Auth;
 class Dashboard extends BaseDashboard
 {
     protected static ?string $title = 'Dashboard';
-
-    // Fungsi filtersForm() beserta seluruh trait-nya sudah dihapus total di sini
 
     public function getColumns(): int|array
     {
@@ -50,7 +48,7 @@ class Dashboard extends BaseDashboard
     {
         return [
             WelcomeWidget::class,
-            AdminStatsCardsWidget::class,
+            PopulationStripWidget::class,
             AcademicTimelineWidget::class,
             GradeStatusWidget::class,
             ProgressNilaiWidget::class,

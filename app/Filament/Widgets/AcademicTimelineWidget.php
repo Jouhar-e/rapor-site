@@ -41,7 +41,7 @@ class AcademicTimelineWidget extends Widget
             $semesterIds = $year->semesters->pluck('id')->all();
 
             $gradeStats = Grade::whereIn('semester_id', $semesterIds)
-                ->selectRaw('semester_id, COUNT(*) AS total, SUM(status IN ("published", "locked")) AS completed')
+                ->selectRaw("semester_id, COUNT(*) AS total, SUM(status IN ('published', 'locked')) AS completed")
                 ->groupBy('semester_id')
                 ->get()
                 ->keyBy('semester_id');
@@ -57,11 +57,7 @@ class AcademicTimelineWidget extends Widget
                     'name' => $sem->name,
                     'is_active' => $activeSemester && $sem->id === $activeSemester->id,
                     'grade_percentage' => $percentage,
-                    'status_color' => match (true) {
-                        $percentage >= 100 => 'success',
-                        $percentage > 0 => 'warning',
-                        default => 'danger',
-                    },
+                    'status_color' => $percentage >= 100 ? 'primary' : 'gray',
                 ];
             });
 

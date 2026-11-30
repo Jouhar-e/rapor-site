@@ -1,16 +1,14 @@
 /* Theme Filament + Tailwind. `viteTheme()` memakai file ini sebagai theme panel,
    jadi CSS inti Filament harus diimpor di sini (bukan di-load terpisah). */
+@import url('https://fonts.bunny.net/css?family=newsreader:400,500,600,700&display=swap');
+@import url('https://fonts.bunny.net/css?family=jetbrains-mono:400,500,600&display=swap');
 @import '../../vendor/filament/filament/resources/css/theme.css';
+@import './theme.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../../resources/views/**/*.blade.php';
 @source '../../app/**/*.php';
-
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-}
 
 /* Warna semantik Filament dipakai sebagai utility Tailwind di custom view. */
 @theme inline {
@@ -75,10 +73,20 @@
     --color-warning-950: var(--warning-950);
 }
 
-/* === TAMBAHKAN INI AGAR MODE GELAPNYA ELEGAN & TIDAK HITAM PEKAT === */
-.dark .fi-main {
-    background-color: #0f172a !important;
-    /* Warna abu-abu gelap kebiruan yang nyaman di mata */
+/* Permukaan panel mengikuti kanvas editorial rapor. */
+.dark .fi-main,
+.fi-main {
+    background-color: var(--rapor-canvas) !important;
+}
+
+/* Angka pada statistik Filament memakai font data yang sama dengan dashboard. */
+.fi-wi-stats-overview-stat-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.fi-wi-stats-overview-stat-description {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Kolom nama siswa tetap terlihat saat tabel rekap di-scroll horizontal. */
@@ -87,13 +95,12 @@
         position: sticky;
         inset-inline-start: 0;
         z-index: 1;
-        background-color: #fff;
-        box-shadow: 1px 0 0 rgb(0 0 0 / 5%);
+        background-color: var(--rapor-surface);
+        box-shadow: 1px 0 0 var(--rapor-border);
     }
 
     .dark .fi-sticky-learner {
-        background-color: #111827;
-        box-shadow: 1px 0 0 rgb(255 255 255 / 8%);
+        box-shadow: 1px 0 0 var(--rapor-border);
     }
 
     .fi-ta-header-cell.fi-sticky-learner {

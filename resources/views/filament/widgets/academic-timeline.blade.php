@@ -1,94 +1,84 @@
 <x-filament-widgets::widget class="h-full">
     <x-filament::section class="h-full">
-        <div class="mb-5 flex items-center gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning-50 text-warning-600 dark:bg-warning-950/50 dark:text-warning-400">
-                <x-filament::icon icon="heroicon-o-clock" class="h-5 w-5" />
+        <div class="mb-5 flex items-center gap-3 border-b border-rapor-border pb-4">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-rapor-accent/10 text-rapor-accent">
+                <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" />
             </div>
             <div class="min-w-0">
-                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Timeline Akademik</h3>
+                <h2 class="font-display text-lg font-semibold tracking-tight text-rapor-ink-primary">Timeline Akademik</h2>
                 @if ($activeSemester)
-                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        Semester aktif: <span class="font-semibold text-gray-950 dark:text-white">{{ $activeSemester }}</span>
+                    <p class="mt-0.5 text-xs text-rapor-ink-secondary">
+                        Semester aktif:
+                        <span class="font-mono font-medium tabular-nums text-rapor-ink-primary">{{ $activeSemester }}</span>
                     </p>
                 @endif
             </div>
         </div>
 
         @forelse ($timeline as $year)
-            <div class="flex gap-4">
-                <div class="flex w-5 shrink-0 flex-col items-center">
-                    <div class="relative flex h-4 w-4 items-center justify-center">
-                        @if ($year['is_active'])
-                            <span class="absolute inline-flex h-3 w-3 animate-ping rounded-full bg-success-400/60"></span>
-                            <span class="relative inline-flex h-3 w-3 rounded-full bg-success-500 ring-2 ring-success-200 dark:ring-success-500/30"></span>
-                        @else
-                            <span class="h-3 w-3 rounded-full bg-gray-300 ring-2 ring-white dark:bg-gray-600 dark:ring-white/10"></span>
-                        @endif
-                    </div>
-
-                    @if (! $loop->last)
-                        <div class="mt-1 w-px flex-1 bg-gray-200 dark:bg-white/10"></div>
-                    @endif
+            <div class="relative flex gap-4 pb-5 last:pb-0">
+                <div class="flex w-3 shrink-0 justify-center">
+                    <span @class([
+                        'mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-2',
+                        'bg-rapor-accent ring-rapor-accent/25' => $year['is_active'],
+                        'bg-rapor-border ring-transparent' => ! $year['is_active'],
+                    ])></span>
                 </div>
 
-                <div class="min-w-0 flex-1 pb-4">
-                    <div class="mb-3 flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-semibold text-gray-950 dark:text-white">{{ $year['name'] }}</span>
+                <div class="min-w-0 flex-1 border-l border-rapor-border pl-4">
+                    <div class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span class="font-display text-base font-semibold text-rapor-ink-primary">{{ $year['name'] }}</span>
                         @if ($year['is_active'])
-                            <x-filament::badge icon="heroicon-m-check-circle" color="success">Aktif</x-filament::badge>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-rapor-accent">Aktif</span>
                         @endif
                         @if ($year['start_date'])
-                            <span class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ $year['start_date'] }} – {{ $year['end_date'] ?? '...' }}
+                            <span class="font-mono text-xs tabular-nums text-rapor-ink-secondary">
+                                {{ $year['start_date'] }} — {{ $year['end_date'] ?? '...' }}
                             </span>
                         @endif
                     </div>
 
-                    <div class="space-y-2">
-                        @forelse ($year['semesters'] as $sem)
-                            @php
-                                $percentage = $sem['grade_percentage'];
-                                $barClass = $percentage >= 100
-                                    ? 'bg-success-500'
-                                    : ($percentage > 0 ? 'bg-warning-500' : 'bg-danger-500');
-                            @endphp
-
-                            <div class="flex items-center gap-3 rounded-lg p-3.5"
-                                @class([
-                                    'bg-primary-50/80 ring-1 ring-primary-200/70 dark:bg-primary-950/50 dark:ring-primary-800/50' => $sem['is_active'],
-                                    'bg-gray-50/80 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10' => ! $sem['is_active'],
+                    @if ($year['semesters']->isEmpty())
+                        <p class="py-2 text-xs text-rapor-ink-secondary">Belum ada semester pada tahun ajaran ini.</p>
+                    @else
+                        <div class="divide-y divide-rapor-border">
+                            @foreach ($year['semesters'] as $sem)
+                                <div @class([
+                                    'flex items-center gap-3 py-2.5',
+                                    'bg-rapor-surface-muted/60' => $sem['is_active'],
                                 ])>
-                                <span class="h-2 w-2 shrink-0 rounded-full {{ $sem['is_active'] ? 'bg-primary-500' : 'bg-gray-300 dark:bg-gray-600' }}"></span>
+                                    <span @class([
+                                        'h-1.5 w-1.5 shrink-0 rounded-full',
+                                        'bg-rapor-accent' => $sem['is_active'],
+                                        'bg-rapor-border' => ! $sem['is_active'],
+                                    ])></span>
 
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ $sem['name'] }}</span>
+                                    <div class="min-w-0 flex-1">
+                                        <span class="text-xs font-medium text-rapor-ink-primary">{{ $sem['name'] }}</span>
                                         @if ($sem['is_active'])
-                                            <x-filament::badge color="primary" size="sm">Sekarang</x-filament::badge>
+                                            <span class="ml-2 text-[10px] font-semibold uppercase tracking-wider text-rapor-accent">Sekarang</span>
                                         @endif
                                     </div>
-                                </div>
 
-                                <div class="flex shrink-0 items-center gap-2">
-                                    <div class="h-2 w-12 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-                                        <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $percentage }}%"></div>
+                                    <div class="flex shrink-0 items-center gap-2">
+                                        <div class="h-1.5 w-12 overflow-hidden rounded-full bg-rapor-border">
+                                            <div class="h-full rounded-full bg-rapor-accent transition-[width] duration-700"
+                                                style="width: {{ $sem['grade_percentage'] }}%"></div>
+                                        </div>
+                                        <span class="w-9 text-end font-mono text-xs tabular-nums text-rapor-ink-secondary">
+                                            {{ $sem['grade_percentage'] }}%
+                                        </span>
                                     </div>
-                                    <x-filament::badge :color="$sem['status_color'] ?? 'gray'" size="xs">
-                                        {{ $percentage }}%
-                                    </x-filament::badge>
                                 </div>
-                            </div>
-                        @empty
-                            <x-filament::empty-state compact color="gray" heading="Belum ada semester." />
-                        @endforelse
-                    </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
         @empty
-            <x-filament::empty-state compact icon="heroicon-o-calendar" color="gray">
-                <x-slot name="heading">Belum ada tahun ajaran.</x-slot>
-                <x-slot name="description">Tambahkan tahun ajaran untuk melihat timeline akademik.</x-slot>
-            </x-filament::empty-state>
+            <p class="py-8 text-center text-sm text-rapor-ink-secondary">
+                Belum ada tahun ajaran. Tambahkan tahun ajaran untuk melihat timeline akademik.
+            </p>
         @endforelse
     </x-filament::section>
 </x-filament-widgets::widget>

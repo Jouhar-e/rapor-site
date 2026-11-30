@@ -27,7 +27,7 @@ class GradeDistributionChart extends ChartWidget
         /** @var array{learner_by_program: array<string, int>, grade_distribution: array<string, int>} $chartData */
         $chartData = once(fn (): array => app(DashboardService::class)->getAdminCharts());
         $gradeDistribution = $chartData['grade_distribution'];
-        $palette = [Color::Emerald[500], Color::Blue[500], Color::Amber[500], Color::Red[500], Color::Purple[500], Color::Sky[500]];
+        $palette = [Color::Blue[900], Color::Blue[800], Color::Blue[700], Color::Blue[600], Color::Blue[500], Color::Blue[400]];
         $backgroundColors = [];
 
         foreach (array_values($gradeDistribution) as $index => $value) {

@@ -1,0 +1,45 @@
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    color-scheme: light;
+
+    --rapor-canvas: #f3f7fc;
+    --rapor-surface: #ffffff;
+    --rapor-surface-muted: #eaf1fa;
+    --rapor-border: #d3e0f0;
+    --rapor-ink-primary: #0a1f3c;
+    --rapor-ink-secondary: #4c6586;
+    --rapor-accent: #1e40af;
+
+    --primary-600: var(--rapor-accent);
+    --primary-700: #172f6a;
+}
+
+.dark {
+    color-scheme: dark;
+
+    --rapor-canvas: #071629;
+    --rapor-surface: #0c2340;
+    --rapor-surface-muted: #102e50;
+    --rapor-border: rgb(147 197 253 / 18%);
+    --rapor-ink-primary: #eef5ff;
+    --rapor-ink-secondary: #9bb4d4;
+    --rapor-accent: #60a5fa;
+
+    --primary-400: var(--rapor-accent);
+    --primary-500: #3b82f6;
+}
+
+@theme inline {
+    --color-rapor-canvas: var(--rapor-canvas);
+    --color-rapor-surface: var(--rapor-surface);
+    --color-rapor-surface-muted: var(--rapor-surface-muted);
+    --color-rapor-border: var(--rapor-border);
+    --color-rapor-ink-primary: var(--rapor-ink-primary);
+    --color-rapor-ink-secondary: var(--rapor-ink-secondary);
+    --color-rapor-accent: var(--rapor-accent);
+
+    --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}

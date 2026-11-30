@@ -70,19 +70,19 @@ class TutorStatsOverview extends StatsOverviewWidget
             Stat::make('Total Kelas', $stats['total_classes'])
                 ->description('Kelas yang diampu')
                 ->icon('heroicon-o-building-library')
-                ->color('info'),
+                ->color('primary'),
             Stat::make('Warga Belajar', $stats['total_learners'])
                 ->description('Warga binaan')
                 ->icon('heroicon-o-users')
-                ->color('success'),
+                ->color('primary'),
             Stat::make('Nilai Perlu Dilengkapi', $incompleteGrades)
                 ->description('Nilai masih draft')
                 ->icon('heroicon-o-document-text')
-                ->color('warning'),
+                ->color('gray'),
             Stat::make('WB Tanpa Absensi', $incompleteAttendance)
                 ->description('Belum ada catatan absensi')
                 ->icon('heroicon-o-clipboard-document-list')
-                ->color('danger'),
+                ->color('gray'),
         ];
     }
 
