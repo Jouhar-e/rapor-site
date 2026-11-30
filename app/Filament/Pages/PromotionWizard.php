@@ -22,6 +22,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
+use Throwable;
 use UnitEnum;
 
 class PromotionWizard extends Page
@@ -60,7 +61,7 @@ class PromotionWizard extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()->hasRole('admin');
+        return auth()->user()?->hasRole('admin') ?? false;
     }
 
     public ?array $data = [];
@@ -68,6 +69,8 @@ class PromotionWizard extends Page
     public array $previewData = [];
 
     public array $summary = [];
+
+    public array $executionResult = [];
 
     public function mount(): void
     {
@@ -283,66 +286,147 @@ class PromotionWizard extends Page
     {
         $data = $this->form->getState();
 
-        $sourceYear = AcademicYear::find($data['source_academic_year_id']);
+        $mappings = collect($data['mappings'] ?? [])
+            ->filter(fn (array $mapping): bool => filled($mapping['source_class_id'] ?? null) && filled($mapping['destination_class_id'] ?? null))
+            ->values();
 
-        if ($data['year_option'] === 'new') {
-            $destYear = AcademicYear::create([
+        $sourceYear = AcademicYear::find($data['source_academic_year_id'] ?? null);
+
+        if (! $sourceYear) {
+            $this->notifyFailure('Tahun ajaran sumber tidak ditemukan. Ulangi dari awal.');
+
+            return;
+        }
+
+        if ($mappings->isEmpty()) {
+            $this->notifyFailure('Tambahkan minimal satu mapping kelas sebelum mengeksekusi kenaikan kelas.');
+
+            return;
+        }
+
+        if ($this->hasInvalidDestinationYear($data)) {
+            return;
+        }
+
+        $service = app(PromotionService::class);
+
+        try {
+            $result = DB::transaction(function () use ($data, $sourceYear, $mappings, $service): array {
+                $destYear = $this->resolveDestinationYear($data);
+
+                $submittedKeys = $mappings->map(fn (array $mapping): string => $mapping['source_class_id'].'-'.$mapping['destination_class_id']);
+
+                PromotionMapping::where('academic_year_id', $sourceYear->id)
+                    ->whereNull('promoted_at')
+                    ->get()
+                    ->each(function (PromotionMapping $mapping) use ($submittedKeys): void {
+                        $key = $mapping->source_class_id.'-'.$mapping->destination_class_id;
+                        if (! $submittedKeys->contains($key)) {
+                            $mapping->delete();
+                        }
+                    });
+
+                foreach ($mappings as $mapping) {
+                    PromotionMapping::firstOrCreate([
+                        'source_class_id' => $mapping['source_class_id'],
+                        'destination_class_id' => $mapping['destination_class_id'],
+                        'academic_year_id' => $sourceYear->id,
+                    ]);
+                }
+
+                $promotions = $service->executePromotions($sourceYear, $destYear);
+
+                $service->archiveYear($sourceYear);
+                $service->activateYear($destYear);
+
+                return [
+                    'destYear' => $destYear,
+                    'promotions' => $promotions,
+                ];
+            });
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->notifyFailure('Terjadi kesalahan saat memproses kenaikan kelas. '.$exception->getMessage());
+
+            return;
+        }
+
+        $destYear = $result['destYear'];
+        $totalLearners = collect($result['promotions'])->sum('count');
+        $totalMappings = count($result['promotions']);
+
+        $this->executionResult = [
+            'total_learners' => $totalLearners,
+            'total_mappings' => $totalMappings,
+            'source_year' => $sourceYear->name,
+            'dest_year' => $destYear->name,
+        ];
+
+        Notification::make()
+            ->success()
+            ->title('Kenaikan kelas berhasil diproses.')
+            ->body(sprintf(
+                '%d warga belajar naik dari %s ke %s.',
+                $totalLearners,
+                $sourceYear->name,
+                $destYear->name,
+            ))
+            ->send();
+
+        $this->previewData = [];
+        $this->summary = [];
+        $this->form->fill([
+            'mappings' => [],
+        ]);
+    }
+
+    protected function hasInvalidDestinationYear(array $data): bool
+    {
+        if (($data['year_option'] ?? null) === 'new') {
+            if (
+                blank($data['new_year_name'] ?? null)
+                || blank($data['new_year_start_date'] ?? null)
+                || blank($data['new_year_end_date'] ?? null)
+            ) {
+                $this->notifyFailure('Lengkapi nama dan rentang tanggal tahun ajaran baru.');
+
+                return true;
+            }
+
+            return false;
+        }
+
+        if (! AcademicYear::find($data['dest_academic_year_id'] ?? null)) {
+            $this->notifyFailure('Tahun ajaran tujuan tidak ditemukan. Pilih tahun ajaran lain atau buat yang baru.');
+
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function resolveDestinationYear(array $data): AcademicYear
+    {
+        if (($data['year_option'] ?? null) === 'new') {
+            return AcademicYear::create([
                 'name' => $data['new_year_name'],
                 'start_date' => $data['new_year_start_date'],
                 'end_date' => $data['new_year_end_date'],
                 'is_active' => false,
                 'is_archived' => false,
             ]);
-        } else {
-            $destYear = AcademicYear::find($data['dest_academic_year_id']);
         }
 
-        if (! $sourceYear || ! $destYear) {
-            Notification::make()
-                ->danger()
-                ->title('Gagal memproses kenaikan kelas.')
-                ->send();
+        return AcademicYear::findOrFail($data['dest_academic_year_id']);
+    }
 
-            return;
-        }
-
-        $service = app(PromotionService::class);
-
-        DB::transaction(function () use ($data, $sourceYear): void {
-            $submittedKeys = collect($data['mappings'] ?? [])->map(fn ($m) => $m['source_class_id'].'-'.$m['destination_class_id']);
-
-            PromotionMapping::where('academic_year_id', $sourceYear->id)
-                ->whereNull('promoted_at')
-                ->get()
-                ->each(function (PromotionMapping $mapping) use ($submittedKeys): void {
-                    $key = $mapping->source_class_id.'-'.$mapping->destination_class_id;
-                    if (! $submittedKeys->contains($key)) {
-                        $mapping->delete();
-                    }
-                });
-
-            foreach (($data['mappings'] ?? []) as $mapping) {
-                PromotionMapping::firstOrCreate(
-                    [
-                        'source_class_id' => $mapping['source_class_id'],
-                        'destination_class_id' => $mapping['destination_class_id'],
-                        'academic_year_id' => $sourceYear->id,
-                    ],
-                );
-            }
-        });
-
-        $service->executePromotions($sourceYear, $destYear);
-
-        $service->archiveYear($sourceYear);
-
-        $service->activateYear($destYear);
-
+    protected function notifyFailure(string $message): void
+    {
         Notification::make()
-            ->success()
-            ->title('Kenaikan kelas berhasil diproses.')
+            ->danger()
+            ->title('Kenaikan kelas tidak diproses.')
+            ->body($message)
+            ->persistent()
             ->send();
-
-        $this->redirect(static::getUrl());
     }
 }
