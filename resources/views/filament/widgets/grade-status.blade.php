@@ -32,7 +32,7 @@
                 <x-slot name="heading">Tidak ada kelas aktif pada semester ini.</x-slot>
             </x-filament::empty-state>
         @else
-            <div class="max-h-[380px] overflow-y-auto pr-1 divide-y divide-[var(--rapor-border)]">
+            <div class="rapor-scroll-thin max-h-[380px] overflow-y-auto pr-4 divide-y divide-[var(--rapor-border)]" style="scrollbar-gutter: stable;">
                 @foreach ($classes as $class)
                     @php
                         $barClass = match ($class['status']) {

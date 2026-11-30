@@ -40,6 +40,25 @@
     align-items: start;
 }
 
+/* Scrollbar tipis dan netral pada daftar kelas. */
+.rapor-scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rapor-border) transparent;
+}
+
+.rapor-scroll-thin::-webkit-scrollbar {
+    width: 6px;
+}
+
+.rapor-scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.rapor-scroll-thin::-webkit-scrollbar-thumb {
+    background-color: var(--rapor-border);
+    border-radius: 9999px;
+}
+
 /* Shell panel mengikuti token, termasuk sidebar yang tidak boleh hitam pekat. */
 .fi-main {
     background-color: var(--rapor-canvas);
