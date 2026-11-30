@@ -6,18 +6,18 @@
 
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
-            ['label' => 'Total Siswa', 'value' => $totalStudents, 'icon' => 'heroicon-o-users', 'bg' => 'bg-primary-50 dark:bg-primary-950/50', 'text' => 'text-primary-600 dark:text-primary-400'],
-            ['label' => 'Total Nilai', 'value' => $totalGrades, 'icon' => 'heroicon-o-document-text', 'bg' => 'bg-info-50 dark:bg-info-950/50', 'text' => 'text-info-600 dark:text-info-400'],
-            ['label' => 'Diterbitkan', 'value' => $publishedGrades, 'icon' => 'heroicon-o-check-circle', 'bg' => 'bg-success-50 dark:bg-success-950/50', 'text' => 'text-success-600 dark:text-success-400'],
-            ['label' => 'Terkunci', 'value' => $lockedGrades, 'icon' => 'heroicon-o-lock-closed', 'bg' => 'bg-danger-50 dark:bg-danger-950/50', 'text' => 'text-danger-600 dark:text-danger-400'],
+            ['label' => 'Total Siswa', 'value' => $totalStudents, 'icon' => 'heroicon-o-users'],
+            ['label' => 'Total Nilai', 'value' => $totalGrades, 'icon' => 'heroicon-o-document-text'],
+            ['label' => 'Diterbitkan', 'value' => $publishedGrades, 'icon' => 'heroicon-o-check-circle'],
+            ['label' => 'Terkunci', 'value' => $lockedGrades, 'icon' => 'heroicon-o-lock-closed'],
         ] as $stat)
-            <div class="flex items-center gap-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
-                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg {{ $stat['bg'] }} {{ $stat['text'] }}">
+            <div class="flex items-center gap-4 rounded-lg border border-rapor-border bg-rapor-surface p-5">
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-rapor-surface-muted text-rapor-accent">
                     <x-filament::icon :icon="$stat['icon']" class="h-6 w-6" />
                 </span>
                 <div class="min-w-0">
-                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $stat['label'] }}</p>
-                    <p class="mt-0.5 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $stat['value'] }}</p>
+                    <p class="text-sm font-medium text-rapor-ink-secondary">{{ $stat['label'] }}</p>
+                    <p class="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-rapor-ink-primary">{{ $stat['value'] }}</p>
                 </div>
             </div>
         @endforeach

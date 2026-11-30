@@ -11,6 +11,14 @@ class ManageAttendances extends ManageRecords
 {
     protected static string $resource = AttendanceResource::class;
 
+    /**
+     * @return array<string>
+     */
+    public function getPageClasses(): array
+    {
+        return ['rapor-registry-page'];
+    }
+
     protected function getHeaderActions(): array
     {
         return [

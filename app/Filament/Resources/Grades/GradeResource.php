@@ -206,24 +206,29 @@ class GradeResource extends Resource
                 TextColumn::make('task_score')
                     ->label('Tugas')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('pts_score')
                     ->label('PTS')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('pas_score')
                     ->label('PAS')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('practice_score')
                     ->label('Praktik')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('final_score')
                     ->label('Nilai Akhir')
                     ->numeric()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('predicate')
                     ->label('Predikat')
                     ->badge()
@@ -251,11 +256,24 @@ class GradeResource extends Resource
                         default => $state,
                     })
                     ->searchable(),
+                TextColumn::make('completion_status')
+                    ->label('Status Kelengkapan')
+                    ->badge()
+                    ->state(fn (Grade $record): string => in_array($record->status, ['published', 'locked'], true)
+                        ? 'Tuntas'
+                        : 'Belum Tuntas')
+                    ->color(fn (string $state): string => $state === 'Tuntas' ? 'primary' : 'gray')
+                    ->extraAttributes(fn (string $state): array => [
+                        'class' => $state === 'Tuntas'
+                            ? 'rapor-status-badge rapor-status--tuntas'
+                            : 'rapor-status-badge rapor-status--belum',
+                    ]),
                 TextColumn::make('updated_at')
                     ->label('Diperbarui')
                     ->dateTime()
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->extraAttributes(['class' => 'rapor-metric']),
             ])
             ->filters([
                 SelectFilter::make('class_id')

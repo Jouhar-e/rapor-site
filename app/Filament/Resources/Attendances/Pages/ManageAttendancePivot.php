@@ -33,6 +33,14 @@ class ManageAttendancePivot extends Page implements HasTable
 
     protected static ?string $title = 'Rekap Presensi';
 
+    /**
+     * @return array<string>
+     */
+    public function getPageClasses(): array
+    {
+        return ['rapor-registry-page'];
+    }
+
     public ?int $class_id = null;
 
     public ?int $academic_year_id = null;
@@ -184,25 +192,30 @@ class ManageAttendancePivot extends Page implements HasTable
                     ->extraCellAttributes(['class' => 'fi-sticky-learner']),
                 TextColumn::make('academic_year')
                     ->label('Tahun Ajaran')
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('semester')
                     ->label('Semester')
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('sick')
                     ->label('Sakit')
                     ->numeric()
                     ->sortable()
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('permission')
                     ->label('Izin')
                     ->numeric()
                     ->sortable()
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('absent')
                     ->label('Tanpa Keterangan')
                     ->numeric()
                     ->sortable()
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('total')
                     ->label('Total')
                     ->numeric()
@@ -210,7 +223,21 @@ class ManageAttendancePivot extends Page implements HasTable
                     ->alignCenter()
                     ->state(function (mixed $record): string {
                         return (int) ($record?->sick ?? 0) + (int) ($record?->permission ?? 0) + (int) ($record?->absent ?? 0);
-                    }),
+                    })
+                    ->extraAttributes(['class' => 'rapor-metric']),
+                TextColumn::make('completion_status')
+                    ->label('Status Kelengkapan')
+                    ->alignCenter()
+                    ->badge()
+                    ->state(fn (mixed $record): string => (int) ($record?->absent ?? 0) === 0
+                        ? 'Tuntas'
+                        : 'Belum Tuntas')
+                    ->color(fn (string $state): string => $state === 'Tuntas' ? 'primary' : 'gray')
+                    ->extraAttributes(fn (string $state): array => [
+                        'class' => $state === 'Tuntas'
+                            ? 'rapor-status-badge rapor-status--tuntas'
+                            : 'rapor-status-badge rapor-status--belum',
+                    ]),
             ])
             ->paginated(false)
             ->defaultKeySort(false)

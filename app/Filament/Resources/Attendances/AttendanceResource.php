@@ -129,25 +129,42 @@ class AttendanceResource extends Resource
                 TextColumn::make('sick')
                     ->label('Sakit')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('permission')
                     ->label('Izin')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('absent')
                     ->label('Tanpa Keterangan')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraAttributes(['class' => 'rapor-metric']),
+                TextColumn::make('completion_status')
+                    ->label('Status Kelengkapan')
+                    ->badge()
+                    ->state(fn (Attendance $record): string => (int) $record->absent === 0
+                        ? 'Tuntas'
+                        : 'Belum Tuntas')
+                    ->color(fn (string $state): string => $state === 'Tuntas' ? 'primary' : 'gray')
+                    ->extraAttributes(fn (string $state): array => [
+                        'class' => $state === 'Tuntas'
+                            ? 'rapor-status-badge rapor-status--tuntas'
+                            : 'rapor-status-badge rapor-status--belum',
+                    ]),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime()
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->extraAttributes(['class' => 'rapor-metric']),
                 TextColumn::make('updated_at')
                     ->label('Diperbarui')
                     ->dateTime()
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->extraAttributes(['class' => 'rapor-metric']),
             ])
             ->filters([
                 SelectFilter::make('academic_year_id')

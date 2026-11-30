@@ -107,3 +107,78 @@
         z-index: 2;
     }
 }
+
+/* Halaman Nilai & Presensi mengikuti Editorial Academic Registry:
+   judul Newsreader, angka JetBrains Mono, tabel garis 1px, badge biru-slate. */
+.rapor-registry-page .fi-header-heading,
+.rapor-registry-page .fi-section-header-heading {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+}
+
+.rapor-registry-page .fi-ta-table {
+    border: 1px solid var(--rapor-border);
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: 0.5rem;
+    background-color: var(--rapor-surface);
+    overflow: hidden;
+}
+
+.rapor-registry-page .fi-ta-table > thead,
+.rapor-registry-page .fi-ta-table > tbody,
+.rapor-registry-page .fi-ta-table > tfoot,
+.rapor-registry-page .fi-ta-table tbody tr {
+    border: 0;
+}
+
+.rapor-registry-page .fi-ta-table thead {
+    background-color: var(--rapor-surface-muted);
+}
+
+.rapor-registry-page .fi-ta-table th,
+.rapor-registry-page .fi-ta-table td {
+    border-inline-end: 1px solid var(--rapor-border);
+    border-block-end: 1px solid var(--rapor-border);
+}
+
+.rapor-registry-page .fi-ta-table tr > :last-child {
+    border-inline-end: 0;
+}
+
+.rapor-registry-page .fi-ta-table tbody tr:last-child > td {
+    border-block-end: 0;
+}
+
+.rapor-registry-page .fi-ta-header-cell {
+    color: var(--rapor-ink-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.rapor-registry-page .rapor-metric,
+.rapor-registry-page .fi-ta-cell:has(> .rapor-metric) {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badge status: biru untuk tuntas, slate untuk belum tuntas. */
+.rapor-registry-page .rapor-status-badge .fi-badge {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+}
+
+.rapor-registry-page .rapor-status--tuntas .fi-badge {
+    background-color: color-mix(in oklab, var(--rapor-accent) 12%, var(--rapor-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rapor-accent) 30%, transparent);
+    color: var(--rapor-accent);
+}
+
+.rapor-registry-page .rapor-status--belum .fi-badge {
+    background-color: var(--rapor-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--rapor-border);
+    color: var(--rapor-ink-secondary);
+}

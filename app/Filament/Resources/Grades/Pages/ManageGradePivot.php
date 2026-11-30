@@ -36,6 +36,14 @@ class ManageGradePivot extends Page implements HasTable
 
     protected static ?string $title = 'Rekap Nilai';
 
+    /**
+     * @return array<string>
+     */
+    public function getPageClasses(): array
+    {
+        return ['rapor-registry-page'];
+    }
+
     public ?int $class_id = null;
 
     public ?int $academic_year_id = null;
@@ -200,6 +208,8 @@ class ManageGradePivot extends Page implements HasTable
     {
         $subjects = Subject::orderBy('name')->get();
 
+        $subjectIds = $subjects->pluck('id')->all();
+
         $columns = [
             TextColumn::make('learner_name')
                 ->label('Peserta Didik')
@@ -209,10 +219,12 @@ class ManageGradePivot extends Page implements HasTable
                 ->extraCellAttributes(['class' => 'fi-sticky-learner']),
             TextColumn::make('academic_year')
                 ->label('Tahun Ajaran')
-                ->sortable(),
+                ->sortable()
+                ->extraAttributes(['class' => 'rapor-metric']),
             TextColumn::make('semester')
                 ->label('Semester')
-                ->sortable(),
+                ->sortable()
+                ->extraAttributes(['class' => 'rapor-metric']),
         ];
 
         foreach ($subjects as $subject) {
@@ -230,9 +242,32 @@ class ManageGradePivot extends Page implements HasTable
                         return null;
                     }
 
-                    return (float) $state >= 75 ? 'success' : 'danger';
-                });
+                    return (float) $state >= 75 ? 'primary' : 'gray';
+                })
+                ->extraAttributes(['class' => 'rapor-metric']);
         }
+
+        $columns[] = TextColumn::make('completion_status')
+            ->label('Status Kelengkapan')
+            ->alignCenter()
+            ->badge()
+            ->state(function (mixed $record) use ($subjectIds): string {
+                foreach ($subjectIds as $subjectId) {
+                    $value = $record?->{"subject_{$subjectId}"};
+
+                    if ($value === null || $value === '' || $value === '-') {
+                        return 'Belum Tuntas';
+                    }
+                }
+
+                return 'Tuntas';
+            })
+            ->color(fn (string $state): string => $state === 'Tuntas' ? 'primary' : 'gray')
+            ->extraAttributes(fn (string $state): array => [
+                'class' => $state === 'Tuntas'
+                    ? 'rapor-status-badge rapor-status--tuntas'
+                    : 'rapor-status-badge rapor-status--belum',
+            ]);
 
         return $table
             ->query($this->getTableQuery())
