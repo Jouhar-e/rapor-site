@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 
 class AdminCharts extends ChartWidget
 {
+    protected static bool $isLazy = false;
+
     protected ?string $heading = 'Distribusi Program';
 
     protected ?string $maxHeight = '275px';

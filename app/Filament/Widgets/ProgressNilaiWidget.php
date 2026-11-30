@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 
 class ProgressNilaiWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.progress-nilai';
 
     public function getColumnSpan(): int|string|array

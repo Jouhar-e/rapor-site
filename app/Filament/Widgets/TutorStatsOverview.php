@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class TutorStatsOverview extends StatsOverviewWidget
 {
+    protected static bool $isLazy = false;
+
     protected function getColumns(): int|array
     {
         return ['sm' => 1, 'md' => 2, 'xl' => 4];

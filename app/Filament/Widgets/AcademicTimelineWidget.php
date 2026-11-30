@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 
 class AcademicTimelineWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.academic-timeline';
 
     public function getColumnSpan(): int|string|array

@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Storage;
 
 class WelcomeWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.welcome';
 
     public function getColumnSpan(): int|string|array

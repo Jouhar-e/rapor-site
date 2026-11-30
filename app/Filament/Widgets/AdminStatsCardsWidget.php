@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 
 class AdminStatsCardsWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.admin-stats-cards';
 
     public function getColumnSpan(): int|string|array

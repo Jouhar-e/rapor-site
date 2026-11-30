@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 
 class RecentActivityWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.recent-activity';
 
     public function getColumnSpan(): int|string|array

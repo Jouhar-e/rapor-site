@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 
 class GradeDistributionChart extends ChartWidget
 {
+    protected static bool $isLazy = false;
+
     protected ?string $heading = 'Distribusi Nilai';
 
     protected ?string $maxHeight = '275px';

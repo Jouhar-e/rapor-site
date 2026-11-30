@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Auth;
 
 class GradeStatusWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.grade-status';
 
     public function getColumnSpan(): int|string|array

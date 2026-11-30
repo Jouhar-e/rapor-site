@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 
 class ProgressAbsensiWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.progress-absensi';
 
     public function getColumnSpan(): int|string|array

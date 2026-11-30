@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Auth;
 
 class QuickActionsWidget extends Widget
 {
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.widgets.quick-actions';
 
     public function getColumnSpan(): int|string|array
