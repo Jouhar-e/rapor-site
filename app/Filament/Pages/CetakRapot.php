@@ -160,9 +160,9 @@ class CetakRapot extends Page implements HasTable
                     )
             )
             ->columns([
+                TextColumn::make('learner.report_number')->label('Nomor Rapor')->searchable(),
                 TextColumn::make('learner.nis')->label('NIS')->searchable(),
                 TextColumn::make('learner.nisn')->label('NISN')->searchable(),
-                TextColumn::make('learner.report_number')->label('Nomor Rapor')->searchable(),
                 TextColumn::make('learner.name')->label('Nama')->searchable(),
             ])
             ->recordUrl(null)
