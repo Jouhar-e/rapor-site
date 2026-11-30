@@ -14,6 +14,8 @@ use App\Filament\Widgets\RecentActivityWidget;
 use App\Filament\Widgets\TutorStatsOverview;
 use App\Filament\Widgets\WelcomeWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Grid;
 use Illuminate\Support\Facades\Auth;
 
 class Dashboard extends BaseDashboard
@@ -29,6 +31,13 @@ class Dashboard extends BaseDashboard
             'md' => 2,
             'xl' => 12,
         ];
+    }
+
+    public function getWidgetsContentComponent(): Component
+    {
+        return Grid::make($this->getColumns())
+            ->schema(fn (): array => $this->getWidgetsSchemaComponents($this->getWidgets()))
+            ->extraAttributes(['class' => 'items-start']);
     }
 
     public function getWidgets(): array

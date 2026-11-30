@@ -35,6 +35,11 @@
     --color-rapor-accent: var(--rapor-accent);
 }
 
+/* Widget grid: tiap widget mengikuti tinggi kontennya sendiri. */
+.fi-grid:has(> .fi-wi-widget) {
+    align-items: start;
+}
+
 /* Shell panel mengikuti token, termasuk sidebar yang tidak boleh hitam pekat. */
 .fi-main {
     background-color: var(--rapor-canvas);

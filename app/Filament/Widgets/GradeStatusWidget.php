@@ -15,6 +15,8 @@ class GradeStatusWidget extends Widget
 
     protected string $view = 'filament.widgets.grade-status';
 
+    public string $programFilter = 'Semua';
+
     public function getColumnSpan(): int|string|array
     {
         return [
@@ -102,6 +104,12 @@ class GradeStatusWidget extends Widget
                 },
             ];
         })->sortByDesc('percentage')->values();
+
+        if ($this->programFilter !== 'Semua') {
+            $rows = $rows->filter(
+                fn (array $row): bool => str_contains((string) ($row['program'] ?? ''), $this->programFilter)
+            )->values();
+        }
 
         return [
             'classes' => $rows,

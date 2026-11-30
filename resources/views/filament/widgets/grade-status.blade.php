@@ -1,6 +1,6 @@
 <x-filament-widgets::widget>
-    <x-filament::section class="h-full">
-        <div class="mb-5 flex items-center gap-3">
+    <x-filament::section>
+        <div class="mb-3 flex items-center gap-3">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rapor-surface-muted text-rapor-accent dark:bg-rapor-surface-muted dark:text-rapor-accent">
                 <x-filament::icon icon="heroicon-o-check-badge" class="h-5 w-5" />
             </div>
@@ -12,6 +12,19 @@
                     </p>
                 @endif
             </div>
+            <div class="ms-auto flex shrink-0 items-center gap-1">
+                @foreach (['Semua', 'Paket B', 'Paket C'] as $option)
+                    <button
+                        type="button"
+                        wire:click="$set('programFilter', '{{ $option }}')"
+                        @class([
+                            'rounded-md px-2 py-1 text-xs font-medium transition',
+                            'bg-rapor-accent text-rapor-surface' => $programFilter === $option,
+                            'bg-rapor-surface-muted text-rapor-text-muted hover:text-rapor-text dark:bg-rapor-surface-muted dark:text-rapor-text-muted' => $programFilter !== $option,
+                        ])
+                    >{{ $option }}</button>
+                @endforeach
+            </div>
         </div>
 
         @if ($classes->isEmpty())
@@ -19,7 +32,7 @@
                 <x-slot name="heading">Tidak ada kelas aktif pada semester ini.</x-slot>
             </x-filament::empty-state>
         @else
-            <div class="space-y-3">
+            <div class="max-h-[380px] overflow-y-auto pr-1 divide-y divide-[var(--rapor-border)]">
                 @foreach ($classes as $class)
                     @php
                         $barClass = match ($class['status']) {
@@ -29,34 +42,26 @@
                         };
                     @endphp
 
-                    <div class="rounded-lg bg-rapor-surface-muted p-3.5 ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-border">
-                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex min-w-0 flex-wrap items-center gap-2">
-                                <x-filament::badge icon="heroicon-o-academic-cap" color="primary">
-                                    {{ $class['name'] }}
-                                </x-filament::badge>
+                    <div class="flex items-center justify-between gap-3 py-2.5">
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-rapor-text dark:text-rapor-text">
+                                {{ $class['name'] }}
+                            </p>
+                            <p class="truncate text-xs text-rapor-text-muted dark:text-rapor-text-muted">
+                                {{ str($class['program'] ?? '')->before(' (') }}{{ $class['phase'] ? ' • '.$class['phase'] : '' }}
+                            </p>
+                        </div>
 
-                                @if ($class['program'])
-                                    <x-filament::badge color="gray" size="sm">
-                                        {{ $class['program'] }}{{ $class['phase'] ? ' • '.$class['phase'] : '' }}
-                                    </x-filament::badge>
-                                @endif
+                        <div class="flex shrink-0 items-center gap-3">
+                            <div class="h-1.5 w-24 overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
+                                <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $class['percentage'] }}%"></div>
                             </div>
-
-                            <x-filament::badge :color="$class['status_color'] ?? 'gray'" size="sm">
+                            <span class="w-16 text-right text-xs tabular-nums text-rapor-text-muted dark:text-rapor-text-muted">
+                                {{ $class['completed'] }}/{{ $class['total_learners'] }} WB
+                            </span>
+                            <span class="w-9 text-right text-xs font-semibold tabular-nums text-rapor-accent dark:text-rapor-accent">
                                 {{ $class['percentage'] }}%
-                            </x-filament::badge>
-                        </div>
-
-                        <div class="h-2 w-full overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
-                            <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $class['percentage'] }}%"></div>
-                        </div>
-
-                        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                            <span class="font-medium text-rapor-accent dark:text-rapor-accent">{{ $class['completed'] }} Selesai</span>
-                            <span class="font-medium text-rapor-text-muted dark:text-rapor-text-muted">{{ $class['draft'] }} Draft</span>
-                            <span class="text-rapor-text-muted dark:text-rapor-text-muted">{{ $class['not_started'] }} Belum</span>
-                            <span class="ml-auto font-medium text-rapor-text-muted dark:text-rapor-text-muted">{{ $class['total_learners'] }} WB</span>
+                            </span>
                         </div>
                     </div>
                 @endforeach

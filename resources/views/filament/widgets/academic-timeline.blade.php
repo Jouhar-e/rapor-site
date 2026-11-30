@@ -1,5 +1,5 @@
-<x-filament-widgets::widget class="h-full">
-    <x-filament::section class="h-full">
+<x-filament-widgets::widget>
+    <x-filament::section>
         <div class="mb-5 flex items-center gap-3">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rapor-surface-muted text-rapor-accent dark:bg-rapor-surface-muted dark:text-rapor-accent">
                 <x-filament::icon icon="heroicon-o-clock" class="h-5 w-5" />
