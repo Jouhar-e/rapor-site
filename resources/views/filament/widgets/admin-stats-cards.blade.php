@@ -4,20 +4,20 @@
             @php
                 $themeColors = [
                     'primary' => [
-                        'bg' => 'bg-primary-50 dark:bg-primary-950/50',
-                        'text' => 'text-primary-600 dark:text-primary-400',
+                        'bg' => 'bg-rapor-surface-muted dark:bg-rapor-surface-muted',
+                        'text' => 'text-rapor-accent dark:text-rapor-accent',
                     ],
                     'success' => [
-                        'bg' => 'bg-success-50 dark:bg-success-950/50',
-                        'text' => 'text-success-600 dark:text-success-400',
+                        'bg' => 'bg-rapor-surface-muted dark:bg-rapor-surface-muted',
+                        'text' => 'text-rapor-accent dark:text-rapor-accent',
                     ],
                     'warning' => [
-                        'bg' => 'bg-warning-50 dark:bg-warning-950/50',
-                        'text' => 'text-warning-600 dark:text-warning-400',
+                        'bg' => 'bg-rapor-surface-muted dark:bg-rapor-surface-muted',
+                        'text' => 'text-rapor-accent dark:text-rapor-accent',
                     ],
                     'info' => [
-                        'bg' => 'bg-info-50 dark:bg-info-950/50',
-                        'text' => 'text-info-600 dark:text-info-400',
+                        'bg' => 'bg-rapor-surface-muted dark:bg-rapor-surface-muted',
+                        'text' => 'text-rapor-accent dark:text-rapor-accent',
                     ],
                 ];
 
@@ -26,11 +26,11 @@
                 $textClass = $themeColors[$colorKey]['text'] ?? $themeColors['primary']['text'];
             @endphp
 
-            <div class="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="flex flex-col gap-4 rounded-xl bg-rapor-surface p-6 shadow-sm ring-1 ring-rapor-border dark:bg-rapor-surface dark:ring-rapor-border">
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0">
-                        <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $card['label'] }}</p>
-                        <p class="mt-1 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">
+                        <p class="text-sm font-medium text-rapor-text-muted dark:text-rapor-text-muted">{{ $card['label'] }}</p>
+                        <p class="mt-1 text-2xl font-bold tracking-tight text-rapor-text dark:text-rapor-text">
                             {{ $card['value'] }}
                         </p>
                     </div>

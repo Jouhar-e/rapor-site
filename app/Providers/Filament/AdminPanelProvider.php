@@ -36,10 +36,22 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->simplePageMaxContentWidth(Width::Medium)
             ->colors([
-                'primary' => Color::Blue,
-                'success' => Color::Emerald,
-                'info' => Color::Sky,
-                'warning' => Color::Amber,
+                'primary' => [
+                    50 => 'oklch(0.97 0.014 254.604)',
+                    100 => 'oklch(0.932 0.032 255.585)',
+                    200 => 'oklch(0.882 0.059 254.128)',
+                    300 => 'oklch(0.809 0.105 251.813)',
+                    400 => '#60A5FA',
+                    500 => 'oklch(0.623 0.214 259.815)',
+                    600 => '#1D4ED8',
+                    700 => 'oklch(0.488 0.243 264.376)',
+                    800 => 'oklch(0.424 0.199 265.638)',
+                    900 => 'oklch(0.379 0.146 265.522)',
+                    950 => 'oklch(0.282 0.091 267.935)',
+                ],
+                'success' => Color::Blue,
+                'info' => Color::Blue,
+                'warning' => Color::Gray,
                 'danger' => Color::Rose,
             ])
             ->font('Instrument Sans')

@@ -1,6 +1,7 @@
 /* Theme Filament + Tailwind. `viteTheme()` memakai file ini sebagai theme panel,
    jadi CSS inti Filament harus diimpor di sini (bukan di-load terpisah). */
 @import '../../vendor/filament/filament/resources/css/theme.css';
+@import './filament/admin/theme.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

@@ -1,0 +1,58 @@
+/* Palet warna semantik PKBM Nurul Jadid. Hanya warna — tidak ada perubahan layout. */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    --rapor-canvas: #F7F8FA;
+    --rapor-surface: #FFFFFF;
+    --rapor-sidebar: #F3F4F6;
+    --rapor-surface-muted: #F3F4F6;
+    --rapor-border: #E2E5EB;
+    --rapor-text: #111827;
+    --rapor-text-muted: #6B7280;
+    --rapor-accent: #1D4ED8;
+}
+
+.dark {
+    --rapor-canvas: #121316;
+    --rapor-surface: #191B1F;
+    --rapor-sidebar: #15171B;
+    --rapor-surface-muted: #22252B;
+    --rapor-border: #2A2E36;
+    --rapor-text: #ECEDF0;
+    --rapor-text-muted: #9CA3AF;
+    --rapor-accent: #60A5FA;
+}
+
+@theme inline {
+    --color-rapor-canvas: var(--rapor-canvas);
+    --color-rapor-surface: var(--rapor-surface);
+    --color-rapor-sidebar: var(--rapor-sidebar);
+    --color-rapor-surface-muted: var(--rapor-surface-muted);
+    --color-rapor-border: var(--rapor-border);
+    --color-rapor-text: var(--rapor-text);
+    --color-rapor-text-muted: var(--rapor-text-muted);
+    --color-rapor-accent: var(--rapor-accent);
+}
+
+/* Shell panel mengikuti token, termasuk sidebar yang tidak boleh hitam pekat. */
+.fi-main {
+    background-color: var(--rapor-canvas);
+}
+
+html.dark .fi-main {
+    background-color: var(--rapor-canvas) !important;
+}
+
+.fi-sidebar,
+html.dark .fi-sidebar {
+    background-color: var(--rapor-sidebar) !important;
+}
+
+.fi-section {
+    background-color: var(--rapor-surface);
+}
+
+html.dark .fi-section {
+    background-color: var(--rapor-surface);
+}

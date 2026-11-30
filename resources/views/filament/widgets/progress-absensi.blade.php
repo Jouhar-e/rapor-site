@@ -2,34 +2,34 @@
     <x-filament::section class="h-full">
         <div class="flex items-center justify-between gap-4">
             <div class="flex min-w-0 items-center gap-3">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-600 dark:bg-info-950/50 dark:text-info-400">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rapor-surface-muted text-rapor-accent dark:bg-rapor-surface-muted dark:text-rapor-accent">
                     <x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" />
                 </div>
                 <div class="min-w-0">
-                    <h3 class="text-base font-semibold text-gray-950 dark:text-white">Progress Absensi</h3>
-                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Kelengkapan data absensi</p>
+                    <h3 class="text-base font-semibold text-rapor-text dark:text-rapor-text">Progress Absensi</h3>
+                    <p class="mt-0.5 text-sm text-rapor-text-muted dark:text-rapor-text-muted">Kelengkapan data absensi</p>
                 </div>
             </div>
 
-            <span class="shrink-0 text-2xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $percentage }}%</span>
+            <span class="shrink-0 text-2xl font-bold tracking-tight text-rapor-text dark:text-rapor-text">{{ $percentage }}%</span>
         </div>
 
-        <div class="mt-5 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
-            <div class="h-full rounded-full bg-info-500 transition-[width] duration-700" style="width: {{ $percentage }}%"></div>
+        <div class="mt-5 h-2 w-full overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
+            <div class="h-full rounded-full bg-rapor-accent transition-[width] duration-700" style="width: {{ $percentage }}%"></div>
         </div>
 
         <div class="mt-5 grid grid-cols-3 gap-3">
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Selesai</p>
-                <p class="mt-1 text-lg font-semibold text-info-600 dark:text-info-400">{{ $completed }}</p>
+            <div class="rounded-lg bg-rapor-surface-muted p-3.5 ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-border">
+                <p class="text-xs font-medium text-rapor-text-muted dark:text-rapor-text-muted">Selesai</p>
+                <p class="mt-1 text-lg font-semibold text-rapor-accent dark:text-rapor-accent">{{ $completed }}</p>
             </div>
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Tertunda</p>
-                <p class="mt-1 text-lg font-semibold text-warning-600 dark:text-warning-400">{{ $pending }}</p>
+            <div class="rounded-lg bg-rapor-surface-muted p-3.5 ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-border">
+                <p class="text-xs font-medium text-rapor-text-muted dark:text-rapor-text-muted">Tertunda</p>
+                <p class="mt-1 text-lg font-semibold text-rapor-text-muted dark:text-rapor-text-muted">{{ $pending }}</p>
             </div>
-            <div class="rounded-lg bg-gray-50/80 p-3.5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Belum Mulai</p>
-                <p class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">{{ $not_started }}</p>
+            <div class="rounded-lg bg-rapor-surface-muted p-3.5 ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-border">
+                <p class="text-xs font-medium text-rapor-text-muted dark:text-rapor-text-muted">Belum Mulai</p>
+                <p class="mt-1 text-lg font-semibold text-rapor-text dark:text-rapor-text">{{ $not_started }}</p>
             </div>
         </div>
     </x-filament::section>
