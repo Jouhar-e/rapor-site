@@ -56,7 +56,7 @@
                 },
             }"
         >
-            <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+            <div class="flex flex-row items-center gap-5 sm:gap-6">
                 @if ($logoBase64)
                     <img src="{{ $logoBase64 }}" alt="Logo {{ $school?->name }}"
                         class="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-rapor-border" />

@@ -17,12 +17,12 @@
         @forelse ($timeline as $year)
             <div class="flex gap-4">
                 <div class="flex w-5 shrink-0 flex-col items-center">
-                    <div class="relative flex h-4 w-4 items-center justify-center">
+                    <div class="relative flex h-4 w-4 shrink-0 items-center justify-center">
                         @if ($year['is_active'])
-                            <span class="absolute inline-flex h-3 w-3 animate-ping rounded-full bg-rapor-accent/60"></span>
-                            <span class="relative inline-flex h-3 w-3 rounded-full bg-rapor-accent ring-2 ring-rapor-border dark:ring-rapor-border"></span>
+                            <span class="absolute inline-flex h-3 w-3 shrink-0 animate-ping rounded-full bg-rapor-accent/60"></span>
+                            <span class="relative inline-flex h-3 w-3 shrink-0 rounded-full bg-rapor-accent ring-2 ring-rapor-border dark:ring-rapor-border"></span>
                         @else
-                            <span class="h-3 w-3 rounded-full bg-rapor-border ring-2 ring-rapor-surface dark:bg-rapor-border dark:ring-rapor-surface"></span>
+                            <span class="h-3 w-3 shrink-0 rounded-full bg-rapor-border ring-2 ring-rapor-surface dark:bg-rapor-border dark:ring-rapor-surface"></span>
                         @endif
                     </div>
 

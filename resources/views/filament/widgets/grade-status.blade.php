@@ -53,7 +53,7 @@
                         </div>
 
                         <div class="flex shrink-0 items-center gap-3">
-                            <div class="h-1.5 w-24 overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
+                            <div class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
                                 <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $class['percentage'] }}%"></div>
                             </div>
                             <span class="w-16 text-right text-xs tabular-nums text-rapor-text-muted dark:text-rapor-text-muted">
