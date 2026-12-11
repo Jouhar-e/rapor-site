@@ -21,6 +21,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use UnitEnum;
 
@@ -116,22 +117,30 @@ class TutorResource extends Resource
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('user.email')
                     ->label('Email Masuk')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('nip')
                     ->label('NIP')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('gender')
                     ->label('L/P')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('phone')
                     ->label('Telepon')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 IconColumn::make('is_active')
                     ->label('Aktif')
-                    ->boolean(),
+                    ->boolean()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime()
@@ -147,7 +156,7 @@ class TutorResource extends Resource
 
             ])
             ->recordActions([
-                EditAction::make()
+                EditAction::make()->label('Ubah')->color('gray')->outlined()->button()->icon('heroicon-o-pencil-square')
                     ->mutateRecordDataUsing(function (array $data, Model $record): array {
                         if ($record->user) {
                             $data['user_email'] = $record->user->email;
@@ -155,19 +164,30 @@ class TutorResource extends Resource
 
                         return $data;
                     })
-                    ->mutateDataUsing(function (array $data, Model $record): array {
-                        if (isset($data['user_email'])) {
-                            $record->user?->update(['email' => $data['user_email']]);
-                            unset($data['user_email']);
-                        }
-                        if (isset($data['user_password'])) {
-                            $record->user?->update(['password' => Hash::make($data['user_password'])]);
-                            unset($data['user_password']);
-                        }
+                    ->using(function (Tutor $record, array $data): Tutor {
+                        return DB::transaction(function () use ($record, $data): Tutor {
+                            $userUpdates = [];
 
-                        return $data;
+                            if (isset($data['user_email'])) {
+                                $userUpdates['email'] = $data['user_email'];
+                                unset($data['user_email']);
+                            }
+
+                            if (isset($data['user_password'])) {
+                                $userUpdates['password'] = Hash::make($data['user_password']);
+                                unset($data['user_password']);
+                            }
+
+                            if (! empty($userUpdates)) {
+                                $record->user?->update($userUpdates);
+                            }
+
+                            $record->update($data);
+
+                            return $record;
+                        });
                     }),
-                DeleteAction::make()
+                DeleteAction::make()->label('Hapus')->color('danger')->outlined()->button()->icon('heroicon-o-trash')
                     ->requiresConfirmation()
                     ->modalHeading(fn (Tutor $record) => "Hapus {$record->name}?")
                     ->modalDescription(function (Tutor $record): string {
@@ -202,7 +222,7 @@ class TutorResource extends Resource
             ->emptyStateIcon('heroicon-o-users')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash')
                         ->requiresConfirmation()
                         ->modalHeading('Hapus tutor terpilih?')
                         ->modalDescription('Beberapa tutor mungkin adalah wali kelas dan memiliki akun masuk yang akan ikut terhapus. Tindakan ini tidak dapat dibatalkan.')

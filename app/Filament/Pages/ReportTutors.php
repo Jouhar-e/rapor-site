@@ -74,17 +74,21 @@ class ReportTutors extends Page implements HasTable
                         '1' => 'Aktif',
                         '0' => 'Nonaktif',
                     ])
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Status')
                     ->reactive()
                     ->afterStateUpdated(fn () => $this->resetTable()),
                 Select::make('program_id')
                     ->label('Program')
                     ->options(Program::pluck('name', 'id'))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Program')
                     ->reactive()
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 2])
             ->statePath('filters');
     }
 
@@ -99,24 +103,27 @@ class ReportTutors extends Page implements HasTable
                     })
             )
             ->columns([
-                TextColumn::make('nip')->label('NIP')->searchable(),
-                TextColumn::make('name')->label('Nama')->searchable(),
-                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
-                TextColumn::make('phone')->label('Telepon'),
-                TextColumn::make('email')->label('Email'),
+                TextColumn::make('nip')->label('NIP')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('name')->label('Nama')->searchable()->sortable(),
+                TextColumn::make('gender')->label('Jenis Kelamin')->sortable()->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
+                TextColumn::make('phone')->label('Telepon')->sortable(),
+                TextColumn::make('email')->label('Email')->sortable(),
                 TextColumn::make('is_active')
                     ->label('Status')
                     ->badge()
                     ->color(fn ($state) => $state ? 'success' : 'danger')
+                    ->sortable()
                     ->formatStateUsing(fn ($state) => $state ? 'Aktif' : 'Nonaktif'),
             ])
             ->headerActions([
-                Action::make('exportCsv')
+                Action::make('exportCsv')->color('success')->outlined()
                     ->label('Ekspor Excel')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('success')
                     ->action(fn () => $this->exportCsv()),
-            ]);
+            ])
+            ->emptyStateHeading('Tidak ada data laporan')
+            ->emptyStateDescription('Periksa kembali filter program atau status.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass');
     }
 
     public function exportCsv(): StreamedResponse

@@ -4,9 +4,12 @@ namespace App\Policies;
 
 use App\Models\Grade;
 use App\Models\User;
+use App\Policies\Concerns\ScopesToHomeroomClass;
 
 class GradePolicy
 {
+    use ScopesToHomeroomClass;
+
     public function viewAny(User $user): bool
     {
         return $user->can('grade.view');
@@ -14,7 +17,8 @@ class GradePolicy
 
     public function view(User $user, Grade $grade): bool
     {
-        return $user->can('grade.view');
+        return $user->can('grade.view')
+            && $this->canAccessLearnerRecord($user, (int) $grade->learner_id, (int) $grade->academic_year_id);
     }
 
     public function create(User $user): bool
@@ -24,12 +28,18 @@ class GradePolicy
 
     public function update(User $user, Grade $grade): bool
     {
-        return $user->can('grade.edit');
+        if ($grade->status === 'locked') {
+            return false;
+        }
+
+        return $user->can('grade.edit')
+            && $this->canAccessLearnerRecord($user, (int) $grade->learner_id, (int) $grade->academic_year_id);
     }
 
     public function delete(User $user, Grade $grade): bool
     {
-        return $user->can('grade.delete');
+        return $user->can('grade.delete')
+            && $this->canAccessLearnerRecord($user, (int) $grade->learner_id, (int) $grade->academic_year_id);
     }
 
     public function publish(User $user): bool

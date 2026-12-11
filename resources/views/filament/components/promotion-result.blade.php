@@ -6,7 +6,7 @@
     <x-slot name="description">
         <div class="flex flex-wrap items-center gap-2">
             <x-filament::badge color="success">
-                {{ $result['total_learners'] }} warga belajar naik
+                {{ $result['total_learners'] }} peserta didik diproses
             </x-filament::badge>
             <x-filament::badge color="info">
                 {{ $result['total_mappings'] }} mapping kelas

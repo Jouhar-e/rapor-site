@@ -7,9 +7,17 @@ use App\Models\Grade;
 use App\Models\GradePredicate;
 use App\Models\GradingSetting;
 use App\Models\HomeroomTeacher;
+use Illuminate\Support\Collection;
 
 class GradeService
 {
+    protected ?GradingSetting $cachedSetting = null;
+
+    protected bool $settingLoaded = false;
+
+    /** @var Collection<int, GradePredicate>|null */
+    protected ?Collection $cachedPredicates = null;
+
     public function __construct(
         protected GradingSetting $gradingSetting,
         protected GradePredicate $gradePredicate,
@@ -21,7 +29,12 @@ class GradeService
         float $pas,
         float $practice,
     ): float {
-        $setting = $this->gradingSetting->first();
+        if (! $this->settingLoaded) {
+            $this->cachedSetting = $this->gradingSetting->first();
+            $this->settingLoaded = true;
+        }
+
+        $setting = $this->cachedSetting;
 
         if (! $setting) {
             return round(($task + $pts + $pas + $practice) / 4, 2);
@@ -39,10 +52,13 @@ class GradeService
 
     public function determinePredicate(float $finalScore): string
     {
-        $predicate = $this->gradePredicate
-            ->where('min_score', '<=', $finalScore)
-            ->where('max_score', '>=', $finalScore)
-            ->first();
+        $this->cachedPredicates ??= $this->gradePredicate
+            ->orderBy('min_score')
+            ->get();
+
+        $predicate = $this->cachedPredicates->first(
+            fn (GradePredicate $item): bool => (float) $item->min_score <= $finalScore && (float) $item->max_score >= $finalScore
+        );
 
         return $predicate?->predicate ?? 'Tidak Memadai';
     }

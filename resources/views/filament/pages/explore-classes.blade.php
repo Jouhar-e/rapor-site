@@ -6,25 +6,51 @@
 
     @if (blank($this->treeData))
         <x-filament::empty-state icon="heroicon-o-academic-cap" heading="Tidak ada data kelas"
-            description="Belum ada kelas atau peserta didik yang cocok dengan kriteria filter Anda saat ini." />
+            description="Periksa kembali filter tahun ajaran, program, atau kelas. Jika data belum tersedia, tambahkan rombel dan peserta didik melalui menu Kelas." />
     @else
-        <div x-data="{ expandAll: @js($this->expandAll) }" class="flex flex-col gap-5">
+        <div
+            wire:key="explore-classes-tree-{{ $this->academic_year_id ?? 'all' }}-{{ $this->program_id ?? 'all' }}-{{ $this->class_id ?? 'all' }}"
+            x-data="{
+                openYears: @js($this->expandedYearIds),
+                openClasses: [],
+                allYearIds: @js($this->treeYearIds),
+                allClassIds: @js($this->treeClassIds),
+                isYearOpen(yearId) { return this.openYears.includes(yearId) },
+                toggleYear(yearId) {
+                    this.openYears = this.openYears.includes(yearId)
+                        ? this.openYears.filter((id) => id !== yearId)
+                        : [...this.openYears, yearId];
+                },
+                isClassOpen(classId) { return this.openClasses.includes(classId) },
+                toggleClass(classId) {
+                    this.openClasses = this.openClasses.includes(classId)
+                        ? this.openClasses.filter((id) => id !== classId)
+                        : [...this.openClasses, classId];
+                },
+                toggleAll(open) {
+                    this.openYears = open ? [...this.allYearIds] : [];
+                    this.openClasses = open ? [...this.allClassIds] : [];
+                },
+            }"
+            class="flex flex-col gap-5">
             <div class="flex flex-wrap items-center justify-end gap-3">
                 <x-filament::button size="sm" color="gray" icon="heroicon-o-arrows-pointing-in"
-                    x-on:click="expandAll = false; $wire.set('expandAll', false)">
+                    x-on:click="toggleAll(false)">
                     Tutup Semua
                 </x-filament::button>
                 <x-filament::button size="sm" color="primary" icon="heroicon-o-arrows-pointing-out" outlined
-                    x-on:click="expandAll = true; $wire.set('expandAll', true)">
+                    x-on:click="toggleAll(true)">
                     Buka Semua
                 </x-filament::button>
             </div>
 
             @foreach ($this->treeData as $yearGroup)
-                <x-filament::section x-data="{ open: expandAll }" x-effect="open = expandAll">
+                @php($yearId = (int) $yearGroup['year']->getKey())
+                <x-filament::section>
                     <x-slot name="heading">
                         <button type="button" class="flex w-full items-center gap-3 text-start"
-                            x-on:click="open = !open" x-bind:aria-expanded="open ? 'true' : 'false'">
+                            x-on:click="toggleYear({{ $yearId }})"
+                            x-bind:aria-expanded="isYearOpen({{ $yearId }}) ? 'true' : 'false'">
                             <x-filament::icon
                                 :icon="$yearGroup['year']->is_active ? 'heroicon-o-check-circle' : 'heroicon-o-clock'"
                                 @class([
@@ -36,14 +62,14 @@
                                 <span class="block truncate text-base font-semibold text-gray-950 dark:text-white">
                                     {{ $yearGroup['year']->name }}
                                 </span>
-                                <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                                <span class="mt-0.5 block text-xs tabular-nums text-gray-500 dark:text-gray-400">
                                     {{ count($yearGroup['classes']) }} kelas berjalan ·
                                     {{ $yearGroup['totalLearners'] }} peserta didik
                                 </span>
                             </span>
                             <x-filament::icon icon="heroicon-o-chevron-down"
                                 class="h-5 w-5 shrink-0 text-gray-400 transition-transform dark:text-gray-500"
-                                x-bind:class="{ 'rotate-180': open }" />
+                                x-bind:class="{ 'rotate-180': isYearOpen({{ $yearId }}) }" />
                         </button>
                     </x-slot>
 
@@ -53,14 +79,15 @@
                         </x-slot>
                     @endif
 
-                    <div x-show="open" x-collapse class="space-y-4">
+                    <div x-show="isYearOpen({{ $yearId }})" x-collapse class="space-y-4">
                         @foreach ($yearGroup['classes'] as $classGroup)
-                            <div x-data="{ openClass: expandAll }" x-effect="openClass = expandAll"
+                            @php($classId = (int) $classGroup['class']->getKey())
+                            <div
                                 class="overflow-hidden rounded-xl bg-gray-50/80 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
                                 <div class="flex flex-wrap items-center gap-3 px-4 py-3">
                                     <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-start"
-                                        x-on:click="openClass = !openClass"
-                                        x-bind:aria-expanded="openClass ? 'true' : 'false'">
+                                        x-on:click="toggleClass({{ $classId }})"
+                                        x-bind:aria-expanded="isClassOpen({{ $classId }}) ? 'true' : 'false'">
                                         <x-filament::icon icon="heroicon-o-building-library"
                                             class="h-5 w-5 shrink-0 text-primary-500 dark:text-primary-400" />
                                         <span class="min-w-0 flex-1">
@@ -70,12 +97,16 @@
                                             <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
                                                 {{ $classGroup['class']->program?->name ?? 'Program Tidak Ditentukan' }}
                                             </span>
+                                            <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
+                                                Wali kelas:
+                                                {{ count($classGroup['homeroomTeachers']) ? implode(', ', $classGroup['homeroomTeachers']) : 'Belum ditentukan' }}
+                                            </span>
                                         </span>
                                         <x-filament::icon icon="heroicon-o-chevron-down"
                                             class="h-4 w-4 shrink-0 text-gray-400 transition-transform dark:text-gray-500"
-                                            x-bind:class="{ 'rotate-180': openClass }" />
+                                            x-bind:class="{ 'rotate-180': isClassOpen({{ $classId }}) }" />
                                     </button>
-                                    <x-filament::badge color="gray" size="sm">
+                                    <x-filament::badge color="gray" size="sm" class="tabular-nums">
                                         {{ count($classGroup['learners']) }} siswa
                                     </x-filament::badge>
                                     <x-filament::button tag="a" size="xs" color="primary" outlined
@@ -85,7 +116,7 @@
                                     </x-filament::button>
                                 </div>
 
-                                <div x-show="openClass" x-collapse class="space-y-2 px-4 pb-4">
+                                <div x-show="isClassOpen({{ $classId }})" x-collapse class="space-y-2 px-4 pb-4">
                                     @forelse ($classGroup['learners'] as $learner)
                                         <div
                                             class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-3 ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
@@ -100,12 +131,12 @@
                                             </div>
                                             <div class="flex flex-wrap items-center gap-2">
                                                 @if ($learner->nis)
-                                                    <x-filament::badge color="info" size="sm" icon="heroicon-m-identification">
+                                                    <x-filament::badge color="info" size="sm" icon="heroicon-m-identification" class="tabular-nums">
                                                         NIS: {{ $learner->nis }}
                                                     </x-filament::badge>
                                                 @endif
                                                 @if ($learner->nisn)
-                                                    <x-filament::badge color="success" size="sm" icon="heroicon-m-identification">
+                                                    <x-filament::badge color="success" size="sm" icon="heroicon-m-identification" class="tabular-nums">
                                                         NISN: {{ $learner->nisn }}
                                                     </x-filament::badge>
                                                 @endif
@@ -125,9 +156,9 @@
 
             <x-filament::callout color="primary" icon="heroicon-o-academic-cap" heading="Ringkasan">
                 <x-slot name="description">
-                    Menampilkan <strong>{{ count($this->treeData) }}</strong> tahun ajaran,
-                    <strong>{{ $this->totalClasses }}</strong> kelas, dan
-                    <strong>{{ $this->totalLearners }}</strong> peserta didik.
+                    Menampilkan                     <strong class="tabular-nums">{{ count($this->treeData) }}</strong> tahun ajaran,
+                    <strong class="tabular-nums">{{ $this->totalClasses }}</strong> kelas, dan
+                    <strong class="tabular-nums">{{ $this->totalLearners }}</strong> peserta didik.
                 </x-slot>
             </x-filament::callout>
         </div>

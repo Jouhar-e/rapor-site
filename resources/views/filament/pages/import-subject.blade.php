@@ -1,4 +1,4 @@
-<x-import-workflow :step="$step" upload-heading="Upload File Excel"
+<x-import-workflow :step="$step" upload-heading="Unggah Berkas Excel (.xlsx)"
     upload-description="Kolom: name, subject_group, description, is_active. Code dan kelas otomatis."
     :preview-data="$previewData" :headers="array_keys($columnMap ?? [])" :preview-key="$previewKey"
     :import-result="$importResult">

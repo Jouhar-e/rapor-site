@@ -5,7 +5,9 @@ namespace App\Filament\Pages;
 use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\ClassLearner;
+use App\Models\HomeroomTeacher;
 use App\Models\Program;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
@@ -37,18 +39,21 @@ class ExploreClasses extends Page
 
     public array $treeData = [];
 
+    public array $treeYearIds = [];
+
+    public array $treeClassIds = [];
+
+    public array $expandedYearIds = [];
+
     public int $totalClasses = 0;
 
     public int $totalLearners = 0;
-
-    // INI ADALAH VARIABEL YANG MEMBUAT ERROR JIKA TIDAK ADA DI SERVER
-    public bool $expandAll = false;
 
     public function getBreadcrumbs(): array
     {
         return [
             url('/admin') => 'Beranda',
-            'Eksplorasi Kelas',
+            'Jelajahi Kelas',
         ];
     }
 
@@ -57,21 +62,21 @@ class ExploreClasses extends Page
         $this->buildTree();
     }
 
-    public function updated($propertyName): void
+    public function updated(string $propertyName): void
     {
         $this->buildTree();
     }
 
     protected function getFilterOptions(): array
     {
-        $years = AcademicYear::where('is_archived', false)->orderBy('name', 'desc')->get();
+        $years = collect(ReferenceDataCache::academicYears(activeOnly: false));
 
         $classIds = ClassLearner::query()
             ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
             ->distinct('class_id')
             ->pluck('class_id');
 
-        $classes = Classes::with('program')
+        $classes = Classes::with('program:id,name')
             ->whereIn('id', $classIds)
             ->get();
 
@@ -81,15 +86,13 @@ class ExploreClasses extends Page
     public function filterForm(Schema $schema): Schema
     {
         return $schema
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->components([
                 Select::make('academic_year_id')
                     ->label('Tahun Ajaran')
                     ->placeholder('Semua Tahun Ajaran')
                     ->live()
-                    ->options(fn () => AcademicYear::where('is_archived', false)
-                        ->orderBy('name', 'desc')
-                        ->pluck('name', 'id'))
+                    ->options(fn (): array => ReferenceDataCache::academicYearOptions(activeOnly: false))
                     ->afterStateUpdated(fn () => null),
 
                 Select::make('program_id')
@@ -118,12 +121,12 @@ class ExploreClasses extends Page
         $this->totalLearners = 0;
         // ====================================================
 
-        $years = AcademicYear::where('is_archived', false)
-            ->orderBy('name', 'desc')
-            ->when($this->academic_year_id, fn ($q) => $q->where('id', $this->academic_year_id))
-            ->get();
+        $years = collect(ReferenceDataCache::academicYears(activeOnly: false))
+            ->when($this->academic_year_id, fn ($years) => $years->where('id', $this->academic_year_id)->values());
 
-        $classLearners = ClassLearner::with('learner')
+        $classLearners = ClassLearner::query()
+            ->select(['id', 'academic_year_id', 'class_id', 'learner_id'])
+            ->with('learner:id,name,nis,nisn')
             ->whereIn('academic_year_id', $years->pluck('id'))
             ->when($this->class_id, fn ($q) => $q->where('class_id', $this->class_id))
             ->get()
@@ -135,15 +138,30 @@ class ExploreClasses extends Page
         }
         $allClassIds = $allClassIds->unique();
 
-        $classes = Classes::with('program')
+        $classes = Classes::query()
+            ->select(['id', 'name', 'program_id'])
+            ->with('program:id,name')
             ->whereIn('id', $allClassIds)
             ->when($this->program_id, fn ($q) => $q->where('program_id', $this->program_id))
             ->get()
             ->keyBy('id');
 
+        $homeroomTeachers = HomeroomTeacher::query()
+            ->select(['id', 'user_id', 'class_id', 'academic_year_id'])
+            ->with('user:id,name')
+            ->whereIn('academic_year_id', $years->pluck('id'))
+            ->whereIn('class_id', $allClassIds)
+            ->get()
+            ->groupBy(['academic_year_id', 'class_id']);
+
         $tree = [];
+        $this->treeYearIds = [];
+        $this->treeClassIds = [];
+        $this->expandedYearIds = [];
+
         foreach ($years as $year) {
-            $yearClassesData = $classLearners->get($year->id, collect());
+            $yearClassesData = $classLearners->get($year['id'], collect());
+            $yearHomeroomTeachers = $homeroomTeachers->get($year['id'], collect());
             $yearClasses = [];
 
             foreach ($yearClassesData as $classId => $cls) {
@@ -153,10 +171,17 @@ class ExploreClasses extends Page
                 }
 
                 $learners = $cls->map(fn ($cl) => $cl->learner)->filter()->values();
+                $teacherNames = $yearHomeroomTeachers
+                    ->get($classId, collect())
+                    ->map(fn (HomeroomTeacher $assignment): ?string => $assignment->user?->name)
+                    ->filter()
+                    ->values()
+                    ->all();
 
                 $yearClasses[] = [
                     'class' => $class,
                     'learners' => $learners,
+                    'homeroomTeachers' => $teacherNames,
                 ];
 
                 // Proses penjumlahan angka
@@ -166,15 +191,27 @@ class ExploreClasses extends Page
 
             if (! empty($yearClasses)) {
                 $totalLearnersInYear = collect($yearClasses)->sum(fn ($cg) => count($cg['learners']));
+                $yearId = (int) $year['id'];
 
                 $tree[] = [
-                    'year' => $year,
+                    'year' => (new AcademicYear)->newFromBuilder($year),
                     'classes' => $yearClasses,
                     'totalLearners' => $totalLearnersInYear,
                 ];
+
+                $this->treeYearIds[] = $yearId;
+
+                if ($year['is_active']) {
+                    $this->expandedYearIds[] = $yearId;
+                }
+
+                foreach ($yearClasses as $yearClass) {
+                    $this->treeClassIds[] = (int) $yearClass['class']->getKey();
+                }
             }
         }
 
+        $this->treeClassIds = array_values(array_unique($this->treeClassIds));
         $this->treeData = $tree;
     }
 }

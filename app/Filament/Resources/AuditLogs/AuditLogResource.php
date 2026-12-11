@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
@@ -56,32 +57,41 @@ class AuditLogResource extends Resource
     {
         return $table
             ->recordTitleAttribute('id')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('user'))
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('user')
-                    ->searchable(),
-                TextColumn::make('role')
+                TextColumn::make('user.name')
+                    ->label('Pengguna')
+                    ->placeholder('Sistem')
                     ->searchable(),
                 TextColumn::make('ip_address')
+                    ->label('IP Address')
                     ->searchable(),
-                TextColumn::make('browser')
-                    ->searchable(),
-                TextColumn::make('url')
-                    ->searchable(),
-                TextColumn::make('method')
-                    ->searchable(),
+                TextColumn::make('user_agent')
+                    ->label('Peramban')
+                    ->limit(40)
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('action')
+                    ->label('Aksi')
+                    ->badge()
                     ->searchable(),
-                TextColumn::make('table_name')
-                    ->searchable(),
-                TextColumn::make('record_id')
+                TextColumn::make('model_basename')
+                    ->label('Model'),
+                TextColumn::make('model_type')
+                    ->label('Tipe Model')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('model_id')
+                    ->label('ID Record')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('created_at')
+                    ->label('Dibuat')
                     ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 TextColumn::make('updated_at')
+                    ->label('Diperbarui')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

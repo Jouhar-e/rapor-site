@@ -12,7 +12,9 @@ use App\Models\Program;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ManageClassLearners extends Page
 {
@@ -34,6 +36,10 @@ class ManageClassLearners extends Page
 
     public array $previousClassMap = [];
 
+    public array $previousClassIdMap = [];
+
+    public array $previousClassOptions = [];
+
     public ?string $searchRegistered = '';
 
     public ?string $searchAvailable = '';
@@ -41,6 +47,8 @@ class ManageClassLearners extends Page
     public ?int $filterProgram = null;
 
     public ?string $filterGender = null;
+
+    public ?string $filterPreviousClass = null;
 
     public array $selectedRegistered = [];
 
@@ -65,12 +73,6 @@ class ManageClassLearners extends Page
 
     public function loadLearners(): void
     {
-        $allRegisteredThisYear = collect();
-        if ($this->academic_year_id) {
-            $allRegisteredThisYear = ClassLearner::where('academic_year_id', $this->academic_year_id)
-                ->pluck('learner_id');
-        }
-
         $this->registeredLearners = ClassLearner::where('class_id', $this->class->id)
             ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
             ->when($this->searchRegistered, fn ($q) => $q->whereHas('learner', fn ($q) => $q
@@ -89,34 +91,36 @@ class ManageClassLearners extends Page
                 ->toArray();
         }
 
-        $availableQuery = Learner::where('status', 'aktif')
-            ->when($allRegisteredThisYear->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $allRegisteredThisYear))
-            ->when($this->searchAvailable, fn ($q) => $q->where(function ($q) {
-                $q->where('name', 'like', "%{$this->searchAvailable}%")
-                    ->orWhere('nis', 'like', "%{$this->searchAvailable}%");
-            }))
-            ->when($this->filterProgram, fn ($q) => $q->where('program_id', $this->filterProgram))
-            ->when($this->filterGender, fn ($q) => $q->where('gender', $this->filterGender))
-            ->orderBy('name');
+        $baseAvailableQuery = $this->getBaseAvailableLearnersQuery();
+        $previousPlacements = $this->getPreviousPlacementsQuery($baseAvailableQuery);
+        $this->loadPreviousClassOptions($baseAvailableQuery, $previousPlacements);
 
+        $availableQuery = $this->applyPreviousClassFilter(clone $baseAvailableQuery, $previousPlacements)
+            ->orderBy('name');
         $totalAvailable = $availableQuery->count();
         $this->unregisteredLearners = $availableQuery->with('program')->take($this->perPage)->get();
         $this->hasMoreAvailable = $this->perPage < $totalAvailable;
 
         if ($this->unregisteredLearners->isNotEmpty()) {
-            $prev = ClassLearner::whereIn('learner_id', $this->unregisteredLearners->pluck('id'))
-                ->where('academic_year_id', '<>', $this->academic_year_id)
-                ->with('class:id,name')
+            $prev = (clone $previousPlacements)
+                ->whereIn('learner_id', $this->unregisteredLearners->pluck('id'))
+                ->with(['classes:id,name', 'academicYear:id,start_date'])
                 ->get()
                 ->groupBy('learner_id');
 
-            $this->previousClassMap = $prev->map(function ($items) {
-                $last = $items->sortByDesc('academic_year_id')->first();
+            $this->previousClassMap = $prev->map(function ($items): string {
+                $last = $items->sortByDesc(fn (ClassLearner $item) => $item->academicYear?->start_date)->first();
 
-                return $last?->class?->name ?? '-';
+                return $last?->classes?->name ?? '-';
             })->toArray();
+            $this->previousClassIdMap = $prev->map(function ($items): ?int {
+                $last = $items->sortByDesc(fn (ClassLearner $item) => $item->academicYear?->start_date)->first();
+
+                return $last?->class_id;
+            })->filter()->toArray();
         } else {
             $this->previousClassMap = [];
+            $this->previousClassIdMap = [];
         }
     }
 
@@ -157,7 +161,9 @@ class ManageClassLearners extends Page
 
     public function removeFromClass(int $classLearnerId): void
     {
-        $cl = ClassLearner::find($classLearnerId);
+        $cl = ClassLearner::where('id', $classLearnerId)
+            ->where('class_id', $this->class->id)
+            ->first();
 
         if (! $cl) {
             return;
@@ -199,21 +205,7 @@ class ManageClassLearners extends Page
             return;
         }
 
-        $count = 0;
-        foreach ($this->selectedAvailable as $learnerId) {
-            $exists = ClassLearner::where('learner_id', $learnerId)
-                ->where('academic_year_id', $this->academic_year_id)
-                ->exists();
-
-            if (! $exists) {
-                ClassLearner::create([
-                    'learner_id' => $learnerId,
-                    'class_id' => $this->class->id,
-                    'academic_year_id' => $this->academic_year_id,
-                ]);
-                $count++;
-            }
-        }
+        $count = $this->bulkAssignLearners($this->selectedAvailable);
 
         Notification::make()
             ->success()
@@ -235,21 +227,16 @@ class ManageClassLearners extends Page
             return;
         }
 
-        $removed = 0;
-        $blocked = 0;
-        foreach ($this->selectedRegistered as $clId) {
-            $cl = ClassLearner::find($clId);
-            if (! $cl) {
-                continue;
-            }
-            if (in_array($cl->learner_id, $this->lockedLearnerIds)) {
-                $blocked++;
+        $baseQuery = ClassLearner::whereIn('id', $this->selectedRegistered)
+            ->where('class_id', $this->class->id);
 
-                continue;
-            }
-            $cl->delete();
-            $removed++;
-        }
+        $blocked = $this->lockedLearnerIds !== []
+            ? (clone $baseQuery)->whereIn('learner_id', $this->lockedLearnerIds)->count()
+            : 0;
+
+        $removed = (clone $baseQuery)
+            ->when($this->lockedLearnerIds !== [], fn ($q) => $q->whereNotIn('learner_id', $this->lockedLearnerIds))
+            ->delete();
 
         if ($blocked > 0) {
             Notification::make()
@@ -279,21 +266,13 @@ class ManageClassLearners extends Page
             return;
         }
 
-        $allRegisteredThisYear = ClassLearner::where('academic_year_id', $this->academic_year_id)
-            ->pluck('learner_id');
+        $baseQuery = $this->getBaseAvailableLearnersQuery();
+        $previousPlacements = $this->getPreviousPlacementsQuery($baseQuery);
+        $query = $this->applyPreviousClassFilter(clone $baseQuery, $previousPlacements);
 
-        $query = Learner::where('status', 'aktif')
-            ->when($allRegisteredThisYear->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $allRegisteredThisYear))
-            ->when($this->searchAvailable, fn ($q) => $q->where(function ($q) {
-                $q->where('name', 'like', "%{$this->searchAvailable}%")
-                    ->orWhere('nis', 'like', "%{$this->searchAvailable}%");
-            }))
-            ->when($this->filterProgram, fn ($q) => $q->where('program_id', $this->filterProgram))
-            ->when($this->filterGender, fn ($q) => $q->where('gender', $this->filterGender));
+        $toMove = $query->pluck('id')->all();
 
-        $toMove = $query->pluck('id');
-
-        if ($toMove->isEmpty()) {
+        if (empty($toMove)) {
             Notification::make()
                 ->warning()
                 ->title('Tidak ada peserta yang cocok dengan filter')
@@ -302,21 +281,7 @@ class ManageClassLearners extends Page
             return;
         }
 
-        $count = 0;
-        foreach ($toMove as $learnerId) {
-            $exists = ClassLearner::where('learner_id', $learnerId)
-                ->where('academic_year_id', $this->academic_year_id)
-                ->exists();
-
-            if (! $exists) {
-                ClassLearner::create([
-                    'learner_id' => $learnerId,
-                    'class_id' => $this->class->id,
-                    'academic_year_id' => $this->academic_year_id,
-                ]);
-                $count++;
-            }
-        }
+        $count = $this->bulkAssignLearners($toMove);
 
         Notification::make()
             ->success()
@@ -329,25 +294,16 @@ class ManageClassLearners extends Page
 
     public function clearClass(): void
     {
-        $clIds = ClassLearner::where('class_id', $this->class->id)
-            ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
-            ->pluck('id');
+        $baseQuery = ClassLearner::where('class_id', $this->class->id)
+            ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id));
 
-        $removed = 0;
-        $blocked = 0;
-        foreach ($clIds as $clId) {
-            $cl = ClassLearner::find($clId);
-            if (! $cl) {
-                continue;
-            }
-            if (in_array($cl->learner_id, $this->lockedLearnerIds)) {
-                $blocked++;
+        $blocked = $this->lockedLearnerIds !== []
+            ? (clone $baseQuery)->whereIn('learner_id', $this->lockedLearnerIds)->count()
+            : 0;
 
-                continue;
-            }
-            $cl->delete();
-            $removed++;
-        }
+        $removed = (clone $baseQuery)
+            ->when($this->lockedLearnerIds !== [], fn ($q) => $q->whereNotIn('learner_id', $this->lockedLearnerIds))
+            ->delete();
 
         if ($blocked > 0) {
             Notification::make()
@@ -364,6 +320,37 @@ class ManageClassLearners extends Page
 
         $this->selectedRegistered = [];
         $this->loadLearners();
+    }
+
+    /**
+     * @param  array<int, int|string>  $learnerIds
+     */
+    protected function bulkAssignLearners(array $learnerIds): int
+    {
+        $uniqueIds = collect($learnerIds)->map(fn ($id): int => (int) $id)->unique()->values();
+
+        if ($uniqueIds->isEmpty()) {
+            return 0;
+        }
+
+        $now = now();
+        $inserted = 0;
+
+        DB::transaction(function () use ($uniqueIds, $now, &$inserted): void {
+            $rows = $uniqueIds->map(fn (int $learnerId): array => [
+                'learner_id' => $learnerId,
+                'class_id' => $this->class->id,
+                'academic_year_id' => $this->academic_year_id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            foreach ($rows->chunk(500) as $chunk) {
+                $inserted += ClassLearner::insertOrIgnore($chunk->all());
+            }
+        });
+
+        return $inserted;
     }
 
     public function selectAllRegistered(): void
@@ -411,6 +398,12 @@ class ManageClassLearners extends Page
         $this->loadLearners();
     }
 
+    public function updatedFilterPreviousClass(): void
+    {
+        $this->perPage = 100;
+        $this->loadLearners();
+    }
+
     public function updatedAcademicYearId(): void
     {
         $this->perPage = 100;
@@ -422,6 +415,80 @@ class ManageClassLearners extends Page
         return Program::where('is_active', true)
             ->pluck('name', 'id')
             ->toArray();
+    }
+
+    protected function getBaseAvailableLearnersQuery(): Builder
+    {
+        return Learner::query()
+            ->where('status', 'aktif')
+            ->when($this->academic_year_id, fn (Builder $query) => $query->whereNotExists(
+                fn ($subQuery) => $subQuery->selectRaw('1')
+                    ->from('class_learners')
+                    ->whereColumn('class_learners.learner_id', 'learners.id')
+                    ->where('class_learners.academic_year_id', $this->academic_year_id),
+            ))
+            ->when($this->searchAvailable, fn (Builder $query) => $query->where(function (Builder $query): void {
+                $query->where('name', 'like', "%{$this->searchAvailable}%")
+                    ->orWhere('nis', 'like', "%{$this->searchAvailable}%");
+            }))
+            ->when($this->filterProgram, fn (Builder $query) => $query->where('program_id', $this->filterProgram))
+            ->when($this->filterGender, fn (Builder $query) => $query->where('gender', $this->filterGender));
+    }
+
+    protected function getPreviousPlacementsQuery(Builder $availableLearners): Builder
+    {
+        $academicYearStartDate = $this->academic_year_id
+            ? AcademicYear::query()->whereKey($this->academic_year_id)->value('start_date')
+            : null;
+
+        return ClassLearner::query()
+            ->whereIn('learner_id', (clone $availableLearners)->select('learners.id'))
+            ->when(
+                $academicYearStartDate,
+                fn (Builder $query) => $query->whereHas(
+                    'academicYear',
+                    fn (Builder $academicYearQuery) => $academicYearQuery->where('start_date', '<', $academicYearStartDate),
+                ),
+                fn (Builder $query) => $query->where('academic_year_id', '<', $this->academic_year_id ?? 0),
+            );
+    }
+
+    protected function loadPreviousClassOptions(Builder $availableLearners, Builder $previousPlacements): void
+    {
+        $classIds = (clone $previousPlacements)->select('class_id');
+
+        $this->previousClassOptions = Classes::query()
+            ->whereIn('id', $classIds)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->mapWithKeys(fn (string $name, int|string $id): array => [(string) $id => $name])
+            ->all();
+
+        $learnersWithoutPreviousClass = (clone $availableLearners)
+            ->whereNotIn('learners.id', (clone $previousPlacements)->select('learner_id'))
+            ->exists();
+
+        if ($learnersWithoutPreviousClass) {
+            $this->previousClassOptions['none'] = 'Belum Pernah Punya Kelas';
+        }
+    }
+
+    protected function applyPreviousClassFilter(Builder $query, Builder $previousPlacements): Builder
+    {
+        if ($this->filterPreviousClass === 'none') {
+            return $query->whereNotIn('learners.id', (clone $previousPlacements)->select('learner_id'));
+        }
+
+        if (filled($this->filterPreviousClass)) {
+            return $query->whereIn(
+                'learners.id',
+                (clone $previousPlacements)
+                    ->where('class_id', (int) $this->filterPreviousClass)
+                    ->select('learner_id'),
+            );
+        }
+
+        return $query;
     }
 
     protected function getViewData(): array
@@ -466,7 +533,7 @@ class ManageClassLearners extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => ClassesResource::getUrl('index'))

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BackupHistory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class BackupService
@@ -29,52 +30,80 @@ class BackupService
         ]);
 
         $database = config('database.connections.mysql.database');
-        $driver = DB::connection()->getDriverName();
+        $connection = DB::connection();
+        $driver = $connection->getDriverName();
+        $pdo = $connection->getPdo();
 
-        $sqlContent = "-- Database Backup: {$database}\n";
-        $sqlContent .= '-- Generated: '.now()."\n\n";
+        Storage::disk($this->disk)->makeDirectory('backups');
+        $fullPath = Storage::disk($this->disk)->path($filePath);
+        $handle = fopen($fullPath, 'wb');
 
-        $tables = $driver === 'sqlite'
-            ? collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
-                ->map(fn ($table) => $table->name)
-                ->all()
-            : collect(DB::select('SHOW TABLES'))
-                ->map(fn ($table) => $table->{"Tables_in_{$database}"})
-                ->all();
-
-        foreach ($tables as $tableName) {
-            $createStatement = $driver === 'sqlite'
-                ? (DB::select("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$tableName])[0]->sql ?? null)
-                : (DB::select("SHOW CREATE TABLE `{$tableName}`")[0]->{'Create Table'} ?? null);
-
-            if (! $createStatement) {
-                continue;
-            }
-
-            $sqlContent .= "\n-- Table structure for `{$tableName}`\n";
-            $sqlContent .= $createStatement.";\n\n";
-
-            $rows = DB::table($tableName)->get();
-
-            foreach ($rows as $row) {
-                $columns = array_keys((array) $row);
-                $values = array_map(fn ($value) => is_null($value) ? 'NULL' : "'".addslashes($value)."'", array_values((array) $row));
-                $sqlContent .= "INSERT INTO `{$tableName}` (`".implode('`, `', $columns).'`) VALUES ('.implode(', ', $values).");\n";
-            }
+        if ($handle === false) {
+            throw new \RuntimeException('Failed to open backup file for writing.');
         }
 
-        Storage::disk($this->disk)->put($filePath, $sqlContent);
+        try {
+            fwrite($handle, "-- Database Backup: {$database}\n");
+            fwrite($handle, '-- Generated: '.now()."\n\n");
+
+            $tables = $driver === 'sqlite'
+                ? collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
+                    ->map(fn ($table) => $table->name)
+                    ->all()
+                : collect(DB::select('SHOW TABLES'))
+                    ->map(fn ($table) => $table->{"Tables_in_{$database}"})
+                    ->all();
+
+            foreach ($tables as $tableName) {
+                $createStatement = $driver === 'sqlite'
+                    ? (DB::select("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$tableName])[0]->sql ?? null)
+                    : (DB::select("SHOW CREATE TABLE `{$tableName}`")[0]->{'Create Table'} ?? null);
+
+                if (! $createStatement) {
+                    continue;
+                }
+
+                fwrite($handle, "\n-- Table structure for `{$tableName}`\n");
+                fwrite($handle, $createStatement.";\n\n");
+
+                $tableColumns = Schema::getColumnListing($tableName);
+                if ($tableColumns === []) {
+                    continue;
+                }
+
+                $orderColumn = in_array('id', $tableColumns, true) ? 'id' : $tableColumns[0];
+
+                DB::table($tableName)
+                    ->orderBy($orderColumn)
+                    ->chunk(500, function ($rows) use ($handle, $tableName, $pdo): void {
+                        foreach ($rows as $row) {
+                            $rowArray = (array) $row;
+                            $columns = array_keys($rowArray);
+                            $values = array_map(
+                                fn ($value): string => is_null($value) ? 'NULL' : $pdo->quote((string) $value),
+                                array_values($rowArray)
+                            );
+                            fwrite(
+                                $handle,
+                                "INSERT INTO `{$tableName}` (`".implode('`, `', $columns).'`) VALUES ('.implode(', ', $values).");\n"
+                            );
+                        }
+                    });
+            }
+        } finally {
+            fclose($handle);
+        }
 
         $this->backupHistory
             ->where('filename', $filename)
             ->where('type', 'database')
             ->update([
-                'file_size' => strlen($sqlContent),
+                'file_size' => filesize($fullPath) ?: 0,
                 'status' => 'completed',
                 'completed_at' => now(),
             ]);
 
-        return Storage::disk($this->disk)->path($filePath);
+        return $fullPath;
     }
 
     public function backupUploads(): string

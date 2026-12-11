@@ -2,13 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
+use App\Filament\Concerns\ScopesImportClass;
 use App\Filament\Resources\Attendances\AttendanceResource;
-use App\Models\AcademicYear;
-use App\Models\Classes;
-use App\Models\HomeroomTeacher;
 use App\Models\ImportHistory;
-use App\Models\Semester;
 use App\Services\ImportService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -21,11 +20,12 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ImportAttendance extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
+    use ScopesImportClass;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
@@ -33,9 +33,9 @@ class ImportAttendance extends Page implements HasTable
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $title = 'Import Presensi';
+    protected static ?string $title = 'Impor Presensi';
 
-    protected ?string $heading = 'Import Presensi';
+    protected ?string $heading = 'Impor Presensi';
 
     public static function canAccess(): bool
     {
@@ -58,22 +58,47 @@ class ImportAttendance extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $this->initializeClassSelection();
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                Grid::make(2)
+                Grid::make(3)
                     ->schema([
                         Select::make('academic_year_id')
                             ->label('Tahun Ajaran')
-                            ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                            ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set): void {
+                                $activeSemester = filled($state)
+                                    ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                                    : null;
+                                $set('semester_id', $activeSemester['id'] ?? null);
+                            })
                             ->required(),
                         Select::make('semester_id')
                             ->label('Semester')
-                            ->options(fn () => Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false)->where('is_active', true))->pluck('name', 'id'))
+                            ->options(fn (callable $get): array => ReferenceDataCache::semesterOptions(
+                                filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                            ))
+                            ->default(function (): ?int {
+                                $activeYear = ReferenceDataCache::activeAcademicYear();
+
+                                return $activeYear
+                                    ? (ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])['id'] ?? null)
+                                    : null;
+                            })
+                            ->live()
+                            ->required(),
+                        Select::make('class_id')
+                            ->label('Kelas')
+                            ->options(fn (): array => $this->getAccessibleClassOptions())
+                            ->searchable()
+                            ->preload()
+                            ->live()
                             ->required(),
                     ]),
                 FileUpload::make('file')
@@ -99,14 +124,22 @@ class ImportAttendance extends Page implements HasTable
             return;
         }
 
+        if (! $this->hasAccessToClass($state['class_id'] ?? null)) {
+            $this->addError('data.class_id', 'Anda tidak memiliki akses ke kelas yang dipilih.');
+
+            return;
+        }
+
         $this->previewXlsx($file, $state);
     }
 
     protected function previewXlsx($file, array $state): void
     {
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -154,6 +187,7 @@ class ImportAttendance extends Page implements HasTable
             'import_attendance_headers' => $headers,
             'import_attendance_academic_year_id' => $state['academic_year_id'],
             'import_attendance_semester_id' => $state['semester_id'],
+            'import_attendance_class_id' => $state['class_id'],
         ]);
 
         $this->columnMap = array_combine($headers, $headers);
@@ -164,13 +198,17 @@ class ImportAttendance extends Page implements HasTable
     public function executeImport(): void
     {
         $records = session('import_attendance_data', []);
+        $academicYearId = session('import_attendance_academic_year_id');
+        $semesterId = session('import_attendance_semester_id');
+        $classId = session('import_attendance_class_id');
 
-        if (empty($records)) {
+        if (empty($records) || ! $academicYearId || ! $semesterId || ! $classId) {
+            $this->notifyImportSessionExpired();
+
             return;
         }
 
-        $academicYearId = session('import_attendance_academic_year_id');
-        $semesterId = session('import_attendance_semester_id');
+        abort_unless($this->hasAccessToClass($classId), 403);
 
         $mapped = [];
 
@@ -184,6 +222,7 @@ class ImportAttendance extends Page implements HasTable
                 'name' => $row['name'] ?? '',
                 'birth_date' => $row['birth_date'] ?? '',
                 'mother_name' => $row['mother_name'] ?? '',
+                'class_id' => $classId,
                 'academic_year_id' => $academicYearId,
                 'semester_id' => $semesterId,
                 'sick' => $toNull($row['sick'] ?? null),
@@ -193,7 +232,7 @@ class ImportAttendance extends Page implements HasTable
         }
 
         $service = app(ImportService::class);
-        $result = $service->importAttendances($mapped);
+        $result = $service->importAttendances($mapped, (int) $classId);
 
         $history = ImportHistory::create([
             'type' => 'attendance',
@@ -219,6 +258,7 @@ class ImportAttendance extends Page implements HasTable
         session()->forget([
             'import_attendance_data', 'import_attendance_headers',
             'import_attendance_academic_year_id', 'import_attendance_semester_id',
+            'import_attendance_class_id',
         ]);
         $this->step = 3;
     }
@@ -229,7 +269,7 @@ class ImportAttendance extends Page implements HasTable
         $this->columnMap = [];
         $this->importResult = null;
         $this->step = 1;
-        $this->form->fill();
+        $this->initializeClassSelection();
     }
 
     public function table(Table $table): Table
@@ -271,10 +311,10 @@ class ImportAttendance extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -284,48 +324,25 @@ class ImportAttendance extends Page implements HasTable
     {
         return [
             AttendanceResource::getUrl('index') => 'Presensi',
-            'Import Presensi',
+            'Impor Presensi',
         ];
     }
 
     protected function getHeaderActions(): array
     {
-        $actions = [];
-
-        $myClassIds = HomeroomTeacher::where('user_id', Auth::id())->pluck('class_id');
-
-        if ($myClassIds->count() === 1) {
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
+        return [
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
+                ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
-                ->url(route('attendance.template', ['class' => $myClassIds->first()]));
-        } else {
-            $options = $myClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $myClassIds)->pluck('name', 'id')
-                : Classes::pluck('name', 'id');
-
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('success')
-                ->form([
-                    Select::make('class_id')
-                        ->label('Pilih Kelas')
-                        ->options($options)
-                        ->required(),
-                ])
-                ->action(function (array $data) {
-                    $this->redirect(route('attendance.template', ['class' => $data['class_id']]));
-                });
-        }
-
-        $actions[] = Action::make('back')
-            ->label('Kembali ke Input Presensi')
-            ->icon('heroicon-o-arrow-left')
-            ->url(fn (): string => AttendanceResource::getUrl('index'))
-            ->color('gray');
-
-        return $actions;
+                ->url(fn (): string => route('attendance.template', [
+                    'class' => filled($this->data['class_id'] ?? null) ? (int) $this->data['class_id'] : null,
+                ])),
+            Action::make('back')->outlined()
+                ->label('Kembali ke Input Presensi')
+                ->icon('heroicon-o-arrow-left')
+                ->url(fn (): string => AttendanceResource::getUrl('index'))
+                ->color('gray'),
+        ];
     }
 }

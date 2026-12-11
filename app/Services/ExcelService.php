@@ -32,22 +32,21 @@ class ExcelService
             $sheet->getColumnDimension($col)->setWidth(10);
         }
 
-        if ($classId) {
-            $class = Classes::with('classLearners.learner')->find($classId);
-            if ($class) {
-                $row = 2;
-                $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
-                foreach ($sorted as $cl) {
-                    $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
-                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
-                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
-                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
-                    $sheet->setCellValue('F'.$row, 0);
-                    $sheet->setCellValue('G'.$row, 0);
-                    $sheet->setCellValue('H'.$row, 0);
-                    $row++;
-                }
+        $class = $classId ? Classes::with('classLearners.learner')->find($classId) : null;
+
+        if ($class) {
+            $row = 2;
+            $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
+            foreach ($sorted as $cl) {
+                $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
+                $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
+                $sheet->setCellValue('F'.$row, 0);
+                $sheet->setCellValue('G'.$row, 0);
+                $sheet->setCellValue('H'.$row, 0);
+                $row++;
             }
         }
 
@@ -57,7 +56,7 @@ class ExcelService
         });
 
         $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $response->headers->set('Content-Disposition', 'attachment; filename="template-presensi.xlsx"');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$this->templateDownloadFilename('template_presensi', $class).'"');
 
         return $response;
     }
@@ -80,19 +79,18 @@ class ExcelService
         $sheet->getColumnDimension('C')->setWidth(30);
         $sheet->getColumnDimension('J')->setWidth(40);
 
-        if ($classId) {
-            $class = Classes::with('classLearners.learner')->find($classId);
-            if ($class) {
-                $row = 2;
-                $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
-                foreach ($sorted as $cl) {
-                    $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
-                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
-                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
-                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
-                    $row++;
-                }
+        $class = $classId ? Classes::with('classLearners.learner')->find($classId) : null;
+
+        if ($class) {
+            $row = 2;
+            $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
+            foreach ($sorted as $cl) {
+                $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
+                $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
+                $row++;
             }
         }
 
@@ -102,7 +100,7 @@ class ExcelService
         });
 
         $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $response->headers->set('Content-Disposition', 'attachment; filename="template-nilai.xlsx"');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$this->templateDownloadFilename('template-nilai', $class).'"');
 
         return $response;
     }
@@ -343,23 +341,20 @@ class ExcelService
         $sheet->getColumnDimension('C')->setWidth(30);
         $sheet->getColumnDimension('F')->setWidth(60);
 
-        if ($classId) {
-            $class = Classes::with('classLearners.learner')->find($classId);
-            if ($class) {
-                $row = 2;
-                $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
-                foreach ($sorted as $cl) {
-                    $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
-                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
-                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
-                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
-                    $row++;
-                }
+        $class = $classId ? Classes::with('classLearners.learner')->find($classId) : null;
+
+        if ($class) {
+            $row = 2;
+            $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
+            foreach ($sorted as $cl) {
+                $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
+                $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
+                $row++;
             }
         }
-
-        $filename = 'template-catatan.xlsx';
 
         $response = new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -367,7 +362,7 @@ class ExcelService
         });
 
         $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'"');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$this->templateDownloadFilename('template_catatan_wali_kelas', $class).'"');
 
         return $response;
     }
@@ -390,23 +385,20 @@ class ExcelService
         $sheet->getColumnDimension('C')->setWidth(30);
         $sheet->getColumnDimension('G')->setWidth(30);
 
-        if ($classId) {
-            $class = Classes::with('classLearners.learner')->find($classId);
-            if ($class) {
-                $row = 2;
-                $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
-                foreach ($sorted as $cl) {
-                    $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
-                    $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
-                    $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
-                    $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
-                    $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
-                    $row++;
-                }
+        $class = $classId ? Classes::with('classLearners.learner')->find($classId) : null;
+
+        if ($class) {
+            $row = 2;
+            $sorted = $class->classLearners->sortBy(fn ($cl) => $cl->learner?->name ?? '');
+            foreach ($sorted as $cl) {
+                $sheet->setCellValue('A'.$row, $cl->learner?->nis ?? '');
+                $sheet->setCellValue('B'.$row, $cl->learner?->nisn ?? '');
+                $sheet->setCellValue('C'.$row, $cl->learner?->name ?? '');
+                $sheet->setCellValue('D'.$row, $cl->learner?->birth_date?->format('Y-m-d') ?? '');
+                $sheet->setCellValue('E'.$row, $cl->learner?->mother_name ?? '');
+                $row++;
             }
         }
-
-        $filename = 'template-ekstrakurikuler.xlsx';
 
         $response = new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -414,7 +406,7 @@ class ExcelService
         });
 
         $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'"');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$this->templateDownloadFilename('template_ekstrakurikuler', $class).'"');
 
         return $response;
     }
@@ -677,5 +669,22 @@ class ExcelService
         $response->headers->set('Content-Disposition', 'attachment; filename="format-import-peserta.xlsx"');
 
         return $response;
+    }
+
+    protected function templateDownloadFilename(string $basename, ?Classes $class): string
+    {
+        $className = trim((string) ($class?->name ?? ''));
+        $separator = str_contains($basename, '_') ? '_' : '-';
+        $filename = $className !== ''
+            ? $basename.$separator.$className.'.xlsx'
+            : $basename.'.xlsx';
+
+        $cleanName = preg_replace('/[^\w\-\.]+/', '_', $filename);
+
+        if (! is_string($cleanName) || $cleanName === '' || $cleanName === '.xlsx') {
+            return $basename.'.xlsx';
+        }
+
+        return $cleanName;
     }
 }

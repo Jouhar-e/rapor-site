@@ -1,7 +1,7 @@
 @props([
     'step' => 1,
-    'uploadHeading' => 'Upload File Excel',
-    'uploadDescription' => 'Format .xlsx — Download template terlebih dahulu, isi, lalu upload.',
+    'uploadHeading' => 'Unggah Berkas Excel (.xlsx)',
+    'uploadDescription' => 'Format .xlsx. Unduh template, isi, lalu unggah kembali.',
     'previewData' => [],
     'headers' => [],
     'previewKey' => 0,
@@ -21,7 +21,7 @@
 
                     <div class="mt-6 flex flex-wrap items-center gap-3">
                         <x-filament::button type="submit" icon="heroicon-o-eye">
-                            Preview
+                            Pratinjau
                         </x-filament::button>
                     </div>
                 </form>
@@ -29,7 +29,7 @@
         @endif
 
         @if ((int) $step === 2)
-            <x-filament::section icon="heroicon-o-table-cells" heading="Preview Data"
+            <x-filament::section icon="heroicon-o-table-cells" heading="Pratinjau Data"
                 description="10 baris pertama dari file yang diunggah.">
                 <x-slot name="afterHeader">
                     <x-filament::badge color="primary" size="sm">Langkah 2 dari 3</x-filament::badge>
@@ -41,8 +41,8 @@
                 ], key('preview-'.$previewKey))
 
                 <div class="mt-6 flex flex-wrap items-center gap-3">
-                    <x-filament::button wire:click="executeImport" color="primary" icon="heroicon-o-arrow-down-tray">
-                        Import Data
+                    <x-filament::button wire:click="executeImport" color="success" outlined icon="heroicon-o-arrow-up-tray">
+                        Impor Data
                     </x-filament::button>
                     <x-filament::button wire:click="resetImport" color="gray" outlined>
                         Batal
@@ -59,23 +59,23 @@
             <x-filament::callout
                 :color="$hasErrors ? 'danger' : 'success'"
                 :icon="$hasErrors ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle'"
-                :heading="$hasErrors ? 'Import Selesai dengan Error' : 'Import Selesai'"
+                :heading="$hasErrors ? 'Impor selesai dengan kesalahan' : 'Impor selesai'"
             >
                 <x-slot name="description">
                     {{ $importResult['imported'] }} baris baru, {{ $importResult['updated'] }} diperbarui,
-                    {{ $importResult['skipped'] }} dilewati{{ $hasErrors ? ', '.count($importResult['errors']).' error' : '' }}.
+                    {{ $importResult['skipped'] }} dilewati{{ $hasErrors ? ', '.count($importResult['errors']).' baris bermasalah' : '' }}.
                 </x-slot>
             </x-filament::callout>
 
             @if ($hasErrors && ! empty($importResult['history_id']))
-                <x-filament::button tag="a" color="danger" icon="heroicon-o-arrow-down-tray"
+                <x-filament::button tag="a" color="success" outlined icon="heroicon-o-arrow-down-tray"
                     :href="route('import.errors', $importResult['history_id'])" target="_blank">
-                    Unduh Error (XLSX)
+                    Unduh Rincian Kesalahan (XLSX)
                 </x-filament::button>
             @endif
 
             @if ($hasErrors)
-                <x-filament::section compact collapsible secondary heading="Detail Error"
+                <x-filament::section compact collapsible secondary heading="Rincian Kesalahan"
                     :description="count($importResult['errors']).' baris perlu diperiksa.'">
                     <div class="fi-ta-ctn overflow-x-auto">
                         <table class="fi-ta-table w-full text-sm">
@@ -86,7 +86,7 @@
                                         Baris</th>
                                     <th
                                         class="px-3 py-2.5 text-start text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                                        Error</th>
+                                        Kesalahan</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200/70 dark:divide-white/10">
@@ -110,12 +110,12 @@
                 </x-filament::section>
             @endif
 
-            <x-filament::button wire:click="resetImport" color="primary" icon="heroicon-o-arrow-left">
-                Kembali ke Upload
+            <x-filament::button wire:click="resetImport" color="gray" outlined icon="heroicon-o-arrow-left">
+                Kembali ke Unggah Berkas
             </x-filament::button>
         @endif
 
-        <x-filament::section icon="heroicon-o-clock" heading="Riwayat Import"
+        <x-filament::section icon="heroicon-o-clock" heading="Riwayat Impor"
             description="Daftar proses impor yang pernah dijalankan.">
             {{ $history }}
         </x-filament::section>

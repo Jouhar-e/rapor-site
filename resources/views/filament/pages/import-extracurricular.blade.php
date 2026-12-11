@@ -1,4 +1,4 @@
-<x-import-workflow :step="$step" upload-heading="Upload File Excel"
+<x-import-workflow :step="$step" upload-heading="Unggah Berkas Excel (.xlsx)"
     upload-description="Format .xlsx — Download template terlebih dahulu, isi, lalu upload."
     :preview-data="$previewData" :headers="array_keys($columnMap ?? [])" :preview-key="$previewKey"
     :import-result="$importResult">

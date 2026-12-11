@@ -10,13 +10,16 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $permission = Permission::findOrCreate('report.view');
+    $role = Role::findOrCreate('admin');
 
     $this->admin = User::factory()->create();
+    $this->admin->assignRole($role);
     $this->admin->givePermissionTo($permission);
 });
 

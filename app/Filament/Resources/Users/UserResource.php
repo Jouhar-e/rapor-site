@@ -114,7 +114,7 @@ class UserResource extends Resource
                 //
             ])
             ->recordActions([
-                EditAction::make()
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square')
                     ->mutateRecordDataUsing(function (array $data, Model $record): array {
                         $data['roles'] = $record->roles->pluck('id')->toArray();
 
@@ -131,7 +131,7 @@ class UserResource extends Resource
 
                         return $record;
                     }),
-                DeleteAction::make()
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash')
                     ->requiresConfirmation()
                     ->modalHeading('Hapus pengguna?')
                     ->modalDescription('Pengguna ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
@@ -154,7 +154,7 @@ class UserResource extends Resource
             ->emptyStateIcon('heroicon-o-users')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash')
                         ->requiresConfirmation()
                         ->modalHeading('Hapus pengguna terpilih?')
                         ->modalDescription('Pengguna terpilih akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')

@@ -131,6 +131,8 @@ class ManageGradingSettings extends Page
 
     public function save(): void
     {
+        abort_unless(auth()->user()?->can('grading-setting.edit'), 403);
+
         $data = $this->form->getState();
 
         $total = $data['task_percentage'] + $data['pts_percentage']

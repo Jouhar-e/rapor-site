@@ -31,11 +31,18 @@ it('menampilkan notifikasi dan ringkasan setelah kenaikan kelas berhasil', funct
     ]);
     $sourceClass = Classes::factory()->create(['name' => 'Kelas 10 A']);
     $destinationClass = Classes::factory()->create(['name' => 'Kelas 11 A']);
+    $remainingClass = Classes::factory()->create(['name' => 'Kelas 10 B']);
     $learner = Learner::factory()->create(['status' => 'aktif']);
+    $remainingLearner = Learner::factory()->create(['status' => 'aktif']);
 
     ClassLearner::factory()->create([
         'learner_id' => $learner->id,
         'class_id' => $sourceClass->id,
+        'academic_year_id' => $sourceYear->id,
+    ]);
+    ClassLearner::factory()->create([
+        'learner_id' => $remainingLearner->id,
+        'class_id' => $remainingClass->id,
         'academic_year_id' => $sourceYear->id,
     ]);
 
@@ -59,7 +66,7 @@ it('menampilkan notifikasi dan ringkasan setelah kenaikan kelas berhasil', funct
     $destinationYear = AcademicYear::where('name', '2027/2028')->firstOrFail();
 
     expect($notification)->not->toBeNull()
-        ->and($notification->getBody())->toBe('1 warga belajar naik dari 2026/2027 ke 2027/2028.')
+        ->and($notification->getBody())->toBe('1 warga belajar diproses dari 2026/2027 ke 2027/2028.')
         ->and($test->instance()->executionResult)->toMatchArray([
             'total_learners' => 1,
             'total_mappings' => 1,
@@ -74,8 +81,52 @@ it('menampilkan notifikasi dan ringkasan setelah kenaikan kelas berhasil', funct
             ->where('academic_year_id', $sourceYear->id)
             ->whereNotNull('promoted_at')
             ->exists())->toBeTrue()
-        ->and($sourceYear->fresh()->is_archived)->toBeTrue()
+        ->and($sourceYear->fresh()->is_archived)->toBeFalse()
+        ->and($sourceYear->fresh()->is_active)->toBeFalse()
+        ->and(ClassLearner::where('learner_id', $remainingLearner->id)
+            ->where('class_id', $remainingClass->id)
+            ->where('academic_year_id', $sourceYear->id)
+            ->exists())->toBeTrue()
         ->and($destinationYear->is_active)->toBeTrue();
+});
+
+it('mempertahankan status tahun ajaran saat opsi aktivasi dan arsip dimatikan', function () {
+    $sourceYear = AcademicYear::factory()->create([
+        'name' => '2026/2027',
+        'is_active' => true,
+        'is_archived' => false,
+    ]);
+    $destinationYear = AcademicYear::factory()->create([
+        'name' => '2027/2028',
+        'is_active' => false,
+        'is_archived' => false,
+    ]);
+    $sourceClass = Classes::factory()->create(['name' => 'Kelas 10 A']);
+    $destinationClass = Classes::factory()->create(['name' => 'Kelas 11 A']);
+    $learner = Learner::factory()->create(['status' => 'aktif']);
+
+    ClassLearner::factory()->create([
+        'learner_id' => $learner->id,
+        'class_id' => $sourceClass->id,
+        'academic_year_id' => $sourceYear->id,
+    ]);
+
+    Livewire::test(PromotionWizard::class)
+        ->set('data.source_academic_year_id', $sourceYear->id)
+        ->set('data.year_option', 'existing')
+        ->set('data.dest_academic_year_id', $destinationYear->id)
+        ->set('data.mappings', [[
+            'source_class_id' => $sourceClass->id,
+            'destination_class_id' => $destinationClass->id,
+        ]])
+        ->set('data.activate_target_year', false)
+        ->set('data.archive_source_year', false)
+        ->call('save');
+
+    expect($sourceYear->fresh()->is_active)->toBeTrue()
+        ->and($sourceYear->fresh()->is_archived)->toBeFalse()
+        ->and($destinationYear->fresh()->is_active)->toBeFalse()
+        ->and($destinationYear->fresh()->is_archived)->toBeFalse();
 });
 
 it('tidak memproses kenaikan kelas tanpa mapping dan menampilkan notifikasi', function () {

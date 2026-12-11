@@ -44,6 +44,11 @@ it('form import nilai memakai daftar mapel yang sudah terhubung dengan kelas', f
     $unlinked = Subject::factory()->create(['class_id' => null]);
 
     $test = Livewire::test(ImportGrade::class);
+    $emptyOptions = $test->instance()->form->getFlatComponents()['subject_id']->getOptions();
+
+    expect($emptyOptions)->toBe([]);
+
+    $test->set('data.class_id', $class->id);
     $selectOptions = $test->instance()->form->getFlatComponents()['subject_id']->getOptions();
 
     expect($selectOptions)->toHaveKey($linked->id)

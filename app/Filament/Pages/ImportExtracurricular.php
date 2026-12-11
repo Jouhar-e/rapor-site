@@ -2,14 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
+use App\Filament\Concerns\ScopesImportClass;
 use App\Filament\Resources\LearnerExtracurriculars\LearnerExtracurricularResource;
-use App\Models\AcademicYear;
-use App\Models\Classes;
 use App\Models\Extracurricular;
-use App\Models\HomeroomTeacher;
 use App\Models\ImportHistory;
-use App\Models\Semester;
 use App\Services\ImportService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -22,11 +21,12 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ImportExtracurricular extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
+    use ScopesImportClass;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
@@ -34,9 +34,9 @@ class ImportExtracurricular extends Page implements HasTable
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $title = 'Import Nilai Ekstrakurikuler';
+    protected static ?string $title = 'Impor Nilai Ekstrakurikuler';
 
-    protected ?string $heading = 'Import Nilai Ekstrakurikuler';
+    protected ?string $heading = 'Impor Nilai Ekstrakurikuler';
 
     public static function canAccess(): bool
     {
@@ -59,7 +59,7 @@ class ImportExtracurricular extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $this->initializeClassSelection();
     }
 
     public function form(Schema $schema): Schema
@@ -70,11 +70,36 @@ class ImportExtracurricular extends Page implements HasTable
                     ->schema([
                         Select::make('academic_year_id')
                             ->label('Tahun Ajaran')
-                            ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                            ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set): void {
+                                $activeSemester = filled($state)
+                                    ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                                    : null;
+                                $set('semester_id', $activeSemester['id'] ?? null);
+                            })
                             ->required(),
                         Select::make('semester_id')
                             ->label('Semester')
-                            ->options(fn () => Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false)->where('is_active', true))->pluck('name', 'id'))
+                            ->options(fn (callable $get): array => ReferenceDataCache::semesterOptions(
+                                filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                            ))
+                            ->default(function (): ?int {
+                                $activeYear = ReferenceDataCache::activeAcademicYear();
+
+                                return $activeYear
+                                    ? (ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])['id'] ?? null)
+                                    : null;
+                            })
+                            ->live()
+                            ->required(),
+                        Select::make('class_id')
+                            ->label('Kelas')
+                            ->options(fn (): array => $this->getAccessibleClassOptions())
+                            ->searchable()
+                            ->preload()
+                            ->live()
                             ->required(),
                         Select::make('extracurricular_id')
                             ->label('Ekstrakurikuler')
@@ -104,14 +129,22 @@ class ImportExtracurricular extends Page implements HasTable
             return;
         }
 
+        if (! $this->hasAccessToClass($state['class_id'] ?? null)) {
+            $this->addError('data.class_id', 'Anda tidak memiliki akses ke kelas yang dipilih.');
+
+            return;
+        }
+
         $this->previewXlsx($file, $state);
     }
 
     protected function previewXlsx($file, array $state): void
     {
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -159,6 +192,7 @@ class ImportExtracurricular extends Page implements HasTable
             'import_extracurricular_headers' => $headers,
             'import_extracurricular_academic_year_id' => $state['academic_year_id'],
             'import_extracurricular_semester_id' => $state['semester_id'],
+            'import_extracurricular_class_id' => $state['class_id'],
             'import_extracurricular_extracurricular_id' => $state['extracurricular_id'],
         ]);
 
@@ -170,14 +204,18 @@ class ImportExtracurricular extends Page implements HasTable
     public function executeImport(): void
     {
         $records = session('import_extracurricular_data', []);
+        $academicYearId = session('import_extracurricular_academic_year_id');
+        $semesterId = session('import_extracurricular_semester_id');
+        $classId = session('import_extracurricular_class_id');
+        $extracurricularId = session('import_extracurricular_extracurricular_id');
 
-        if (empty($records)) {
+        if (empty($records) || ! $academicYearId || ! $semesterId || ! $classId || ! $extracurricularId) {
+            $this->notifyImportSessionExpired();
+
             return;
         }
 
-        $academicYearId = session('import_extracurricular_academic_year_id');
-        $semesterId = session('import_extracurricular_semester_id');
-        $extracurricularId = session('import_extracurricular_extracurricular_id');
+        abort_unless($this->hasAccessToClass($classId), 403);
 
         $mapped = [];
 
@@ -189,6 +227,7 @@ class ImportExtracurricular extends Page implements HasTable
                 'name' => $row['name'] ?? '',
                 'birth_date' => $row['birth_date'] ?? '',
                 'mother_name' => $row['mother_name'] ?? '',
+                'class_id' => $classId,
                 'extracurricular_id' => $extracurricularId,
                 'academic_year_id' => $academicYearId,
                 'semester_id' => $semesterId,
@@ -198,7 +237,7 @@ class ImportExtracurricular extends Page implements HasTable
         }
 
         $service = app(ImportService::class);
-        $result = $service->importExtracurriculars($mapped);
+        $result = $service->importExtracurriculars($mapped, (int) $classId);
 
         $history = ImportHistory::create([
             'type' => 'extracurricular',
@@ -224,7 +263,7 @@ class ImportExtracurricular extends Page implements HasTable
         session()->forget([
             'import_extracurricular_data', 'import_extracurricular_headers',
             'import_extracurricular_academic_year_id', 'import_extracurricular_semester_id',
-            'import_extracurricular_extracurricular_id',
+            'import_extracurricular_class_id', 'import_extracurricular_extracurricular_id',
         ]);
         $this->step = 3;
     }
@@ -235,7 +274,7 @@ class ImportExtracurricular extends Page implements HasTable
         $this->columnMap = [];
         $this->importResult = null;
         $this->step = 1;
-        $this->form->fill();
+        $this->initializeClassSelection();
     }
 
     public function table(Table $table): Table
@@ -277,10 +316,10 @@ class ImportExtracurricular extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -290,48 +329,25 @@ class ImportExtracurricular extends Page implements HasTable
     {
         return [
             LearnerExtracurricularResource::getUrl('manage') => 'Nilai Ekstrakurikuler',
-            'Import Nilai Ekstrakurikuler',
+            'Impor Nilai Ekstrakurikuler',
         ];
     }
 
     protected function getHeaderActions(): array
     {
-        $actions = [];
-
-        $myClassIds = HomeroomTeacher::where('user_id', Auth::id())->pluck('class_id');
-
-        if ($myClassIds->count() === 1) {
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
+        return [
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
+                ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
-                ->url(route('extracurricular.template', ['class' => $myClassIds->first()]));
-        } else {
-            $options = $myClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $myClassIds)->pluck('name', 'id')
-                : Classes::pluck('name', 'id');
-
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('success')
-                ->form([
-                    Select::make('class_id')
-                        ->label('Pilih Kelas')
-                        ->options($options)
-                        ->required(),
-                ])
-                ->action(function (array $data) {
-                    $this->redirect(route('extracurricular.template', ['class' => $data['class_id']]));
-                });
-        }
-
-        $actions[] = Action::make('back')
-            ->label('Kembali ke Input Nilai Ekstrakurikuler')
-            ->icon('heroicon-o-arrow-left')
-            ->url(fn (): string => LearnerExtracurricularResource::getUrl('manage'))
-            ->color('gray');
-
-        return $actions;
+                ->url(fn (): string => route('extracurricular.template', [
+                    'class' => filled($this->data['class_id'] ?? null) ? (int) $this->data['class_id'] : null,
+                ])),
+            Action::make('back')->outlined()
+                ->label('Kembali ke Input Nilai Ekstrakurikuler')
+                ->icon('heroicon-o-arrow-left')
+                ->url(fn (): string => LearnerExtracurricularResource::getUrl('manage'))
+                ->color('gray'),
+        ];
     }
 }

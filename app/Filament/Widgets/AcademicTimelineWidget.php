@@ -39,15 +39,17 @@ class AcademicTimelineWidget extends Widget
             fn ($q) => $q->where('is_active', true)
         )->where('is_active', true)->first();
 
-        $timeline = $years->map(function ($year) use ($activeSemester) {
-            $semesterIds = $year->semesters->pluck('id')->all();
+        $allSemesterIds = $years->flatMap(fn ($year) => $year->semesters->pluck('id'))->all();
 
-            $gradeStats = Grade::whereIn('semester_id', $semesterIds)
-                ->selectRaw('semester_id, COUNT(*) AS total, SUM(status IN ("published", "locked")) AS completed')
+        $gradeStats = $allSemesterIds !== []
+            ? Grade::whereIn('semester_id', $allSemesterIds)
+                ->selectRaw("semester_id, COUNT(*) AS total, SUM(CASE WHEN status IN ('published', 'locked') THEN 1 ELSE 0 END) AS completed")
                 ->groupBy('semester_id')
                 ->get()
-                ->keyBy('semester_id');
+                ->keyBy('semester_id')
+            : collect();
 
+        $timeline = $years->map(function ($year) use ($activeSemester, $gradeStats) {
             $semesters = $year->semesters->map(function ($sem) use ($activeSemester, $gradeStats) {
                 $stats = $gradeStats->get($sem->id);
                 $gradeCount = (int) ($stats?->total ?? 0);

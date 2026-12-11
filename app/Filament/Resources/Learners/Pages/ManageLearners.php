@@ -14,12 +14,12 @@ class ManageLearners extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('import')
-                ->label('Import Peserta Didik')
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'),
+            Action::make('import')->outlined()
+                ->label('Impor Peserta Didik')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->url(fn (): string => route('filament.admin.pages.import-learner'))
-                ->color('primary'),
-            CreateAction::make(),
+                ->color('success'),
         ];
     }
 }

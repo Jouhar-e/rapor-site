@@ -16,10 +16,14 @@ storage_path('app/school-profiles/'.$school->logo),
 ];
 
 foreach ($paths as $path) {
-if ($school->logo && file_exists($path)) {
-$logo = $path;
-break;
-}
+    if ($school->logo && file_exists($path)) {
+        $mime = mime_content_type($path) ?: 'image/png';
+        $content = file_get_contents($path);
+        if ($content !== false) {
+            $logo = 'data:'.$mime.';base64,'.base64_encode($content);
+        }
+        break;
+    }
 }
 @endphp
 

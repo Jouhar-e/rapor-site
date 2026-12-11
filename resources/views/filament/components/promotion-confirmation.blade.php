@@ -1,5 +1,7 @@
 @php
     $summary = $this->summary;
+    $activateTargetYear = (bool) data_get($this->data, 'activate_target_year', true);
+    $archiveSourceYear = (bool) data_get($this->data, 'archive_source_year', false);
 @endphp
 
 <div class="space-y-6">
@@ -25,9 +27,22 @@
                 Dengan menekan tombol "Konfirmasi &amp; Eksekusi", maka:
                 <ul class="mt-2 list-inside list-disc space-y-1">
                     <li>Mapping kenaikan kelas akan disimpan.</li>
-                    <li>Warga belajar akan dipindahkan ke kelas tujuan di tahun ajaran baru.</li>
-                    <li>Tahun ajaran sumber akan <strong>diarsipkan</strong>.</li>
-                    <li>Tahun ajaran tujuan akan <strong>diaktifkan</strong>.</li>
+                    <li>Setiap peserta didik akan diproses sesuai status hasil yang dipilih. Peserta didik yang lulus tidak ditempatkan ke rombel baru kecuali memilih lanjut Paket C.</li>
+                    <li>
+                        @if ($archiveSourceYear)
+                            Tahun ajaran sumber akan <strong>diarsipkan</strong> dan dinonaktifkan.
+                        @else
+                            Status arsip tahun ajaran sumber <strong>tidak diubah</strong>, sehingga kelas lain dapat diproses nanti.
+                        @endif
+                    </li>
+                    <li>
+                        @if ($activateTargetYear)
+                            Tahun ajaran tujuan akan <strong>diaktifkan</strong> dan tahun ajaran lain dinonaktifkan.
+                        @else
+                            Status aktif tahun ajaran <strong>tidak diubah</strong>.
+                        @endif
+                    </li>
+                    <li>Riwayat penempatan, nilai, dan rapor pada tahun ajaran sumber tetap dipertahankan.</li>
                 </ul>
             </x-slot>
         </x-filament::callout>

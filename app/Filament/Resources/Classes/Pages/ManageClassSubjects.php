@@ -66,9 +66,9 @@ class ManageClassSubjects extends Page implements HasTable
                     ->formatStateUsing(fn (bool $state): string => $state ? 'Aktif' : 'Nonaktif'),
             ])
             ->recordActions([
-                Action::make('editSubject')
+                Action::make('editSubject')->color('gray')->outlined()->iconButton()
                     ->label('Ubah')
-                    ->icon('heroicon-o-pencil')
+                    ->icon('heroicon-o-pencil-square')
                     ->form([
                         Select::make('subject_group_id')
                             ->label('Kelompok Mata Pelajaran')
@@ -107,9 +107,9 @@ class ManageClassSubjects extends Page implements HasTable
             ->emptyStateDescription('Kelas ini belum memiliki mata pelajaran. Tambahkan melalui tombol di bawah.')
             ->emptyStateIcon('heroicon-o-book-open')
             ->toolbarActions([
-                Action::make('addSubject')
+                Action::make('addSubject')->color('primary')
                     ->label('Tambah Mata Pelajaran')
-                    ->icon('heroicon-o-plus')
+                    ->icon('heroicon-m-plus')
                     ->form([
                         Select::make('subject_group_id')
                             ->label('Kelompok Mata Pelajaran')
@@ -149,7 +149,7 @@ class ManageClassSubjects extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => ClassesResource::getUrl('index'))

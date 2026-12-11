@@ -14,7 +14,7 @@ class ManageUsers extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus')
                 ->mutateDataUsing(function (array $data): array {
                     $roleIds = $data['roles'] ?? [];
                     unset($data['roles']);

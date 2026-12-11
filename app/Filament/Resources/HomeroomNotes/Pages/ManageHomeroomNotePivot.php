@@ -2,14 +2,14 @@
 
 namespace App\Filament\Resources\HomeroomNotes\Pages;
 
+use App\Filament\Concerns\ResolvesHomeroomClasses;
 use App\Filament\Resources\HomeroomNotes\HomeroomNoteResource;
 use App\Models\AcademicYear;
-use App\Models\Classes;
-use App\Models\ClassLearner;
 use App\Models\HomeroomNote;
 use App\Models\HomeroomTeacher;
 use App\Models\Semester;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -26,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ManageHomeroomNotePivot extends Page implements HasTable
 {
     use InteractsWithTable;
+    use ResolvesHomeroomClasses;
 
     protected static string $resource = HomeroomNoteResource::class;
 
@@ -50,32 +51,23 @@ class ManageHomeroomNotePivot extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('manage')
+            Action::make('manage')->color('primary')
                 ->label('Input Catatan')
                 ->icon('heroicon-o-pencil-square')
                 ->url(HomeroomNoteResource::getUrl('manage')),
-            Action::make('export')
+            Action::make('export')->color('success')->outlined()
                 ->label('Ekspor Catatan')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->action('exportPivot')
-                ->color('success'),
+                ->action('exportPivot'),
         ];
     }
 
     public function exportPivot(): StreamedResponse
     {
         $user = Filament::auth()->user();
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
-
-        if (empty($classIds) && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user?->hasRole('admin')) {
             abort(403);
         }
 
@@ -95,8 +87,13 @@ class ManageHomeroomNotePivot extends Page implements HasTable
             ->when($this->semester_id, fn ($q, $v) => $q->where('hn.semester_id', $v))
             ->where('ay.is_archived', false)
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('hn.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'hn.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'hn.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->orderBy('l.name')
             ->get();
@@ -111,12 +108,10 @@ class ManageHomeroomNotePivot extends Page implements HasTable
 
     public function mount(): void
     {
-        $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
-        $this->academic_year_id = $activeYear?->id;
-        $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
-            : null;
-        $this->semester_id = $activeSemester?->id;
+        $activeYear = ReferenceDataCache::activeAcademicYear();
+        $this->academic_year_id = $activeYear['id'] ?? null;
+        $activeSemester = $activeYear ? ReferenceDataCache::activeSemesterForYear($activeYear['id']) : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
 
         $user = Filament::auth()->user();
         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
@@ -139,10 +134,10 @@ class ManageHomeroomNotePivot extends Page implements HasTable
 
         $components = [];
 
-        if ($homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
-            $classOptions = $homeroomClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')->toArray()
-                : Classes::pluck('name', 'id')->toArray();
+        if ($user->hasRole('admin') || $homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
+            $classOptions = $user->hasRole('admin')
+                ? ReferenceDataCache::classOptions()
+                : ReferenceDataCache::classOptions(classIds: $homeroomClassIds->all());
 
             $components[] = Select::make('class_id')
                 ->label('Kelas')
@@ -154,26 +149,20 @@ class ManageHomeroomNotePivot extends Page implements HasTable
 
         $components[] = Select::make('academic_year_id')
             ->label('Tahun Ajaran')
-            ->options(fn () => AcademicYear::where('is_archived', false)->pluck('name', 'id'))
+            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
             ->placeholder('Semua Tahun Ajaran')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedAcademicYearId());
 
         $components[] = Select::make('semester_id')
             ->label('Semester')
-            ->options(fn () => $this->academic_year_id
-                ? Semester::where('academic_year_id', $this->academic_year_id)
-                    ->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                    ->pluck('name', 'id')
-                : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                    ->pluck('name', 'id')
-            )
+            ->options(fn (): array => ReferenceDataCache::semesterOptions($this->academic_year_id))
             ->placeholder('Semua Semester')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedSemesterId());
 
         return $schema
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->components($components);
     }
 
@@ -197,7 +186,8 @@ class ManageHomeroomNotePivot extends Page implements HasTable
                 TextColumn::make('note')
                     ->label('Catatan')
                     ->limit(100)
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
             ])
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(10)
@@ -208,17 +198,9 @@ class ManageHomeroomNotePivot extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         $user = Filament::auth()->user();
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
-
-        if (empty($classIds) && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user?->hasRole('admin')) {
             return HomeroomNote::query()->whereRaw('0 = 1');
         }
 
@@ -236,8 +218,13 @@ class ManageHomeroomNotePivot extends Page implements HasTable
             ->when($this->academic_year_id, fn ($q, $v) => $q->where('hn.academic_year_id', $v))
             ->when($this->semester_id, fn ($q, $v) => $q->where('hn.semester_id', $v))
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('hn.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'hn.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'hn.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             });
     }
 
@@ -252,7 +239,10 @@ class ManageHomeroomNotePivot extends Page implements HasTable
 
     public function updatedAcademicYearId(): void
     {
-        $this->semester_id = null;
+        $activeSemester = filled($this->academic_year_id)
+            ? ReferenceDataCache::activeSemesterForYear((int) $this->academic_year_id)
+            : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
         $this->resetTable();
     }
 

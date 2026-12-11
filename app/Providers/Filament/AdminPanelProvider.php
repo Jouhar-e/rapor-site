@@ -49,10 +49,10 @@ class AdminPanelProvider extends PanelProvider
                     900 => 'oklch(0.379 0.146 265.522)',
                     950 => 'oklch(0.282 0.091 267.935)',
                 ],
-                'success' => Color::Blue,
+                'success' => Color::Emerald,
                 'info' => Color::Blue,
-                'warning' => Color::Gray,
-                'danger' => Color::Rose,
+                'warning' => Color::Amber,
+                'danger' => Color::Red,
             ])
             ->font('Instrument Sans')
             ->viteTheme('resources/css/app.css')

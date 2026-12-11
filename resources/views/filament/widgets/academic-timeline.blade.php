@@ -53,7 +53,7 @@
                                     : ($percentage > 0 ? 'bg-rapor-text-muted' : 'bg-rapor-border');
                             @endphp
 
-                            <div class="flex items-center gap-3 rounded-lg p-3.5"
+                            <div class="flex items-center gap-3 rounded-lg px-3 py-1.5"
                                 @class([
                                     'bg-rapor-surface-muted ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-accent' => $sem['is_active'],
                                     'bg-rapor-surface-muted ring-1 ring-rapor-border dark:bg-rapor-surface-muted dark:ring-rapor-border' => ! $sem['is_active'],
@@ -69,11 +69,14 @@
                                     </div>
                                 </div>
 
-                                <div class="flex shrink-0 items-center gap-2">
-                                    <div class="h-2 w-12 overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
+                                <div class="flex shrink-0 items-center gap-3">
+                                    <div class="h-2 w-20 shrink-0 overflow-hidden rounded-full bg-rapor-border dark:bg-rapor-border">
                                         <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $percentage }}%"></div>
                                     </div>
-                                    <x-filament::badge :color="$sem['status_color'] ?? 'gray'" size="xs">
+                                    <x-filament::badge
+                                        :color="$sem['status_color'] ?? 'gray'"
+                                        class="inline-flex w-14 shrink-0 items-center justify-center whitespace-nowrap rounded-full py-1 text-xs font-semibold leading-none"
+                                    >
                                         {{ $percentage }}%
                                     </x-filament::badge>
                                 </div>

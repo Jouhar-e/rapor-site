@@ -57,15 +57,15 @@ class GradePredicateResource extends Resource
             //
         ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square'),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash'),
             ])
             ->emptyStateHeading('Belum ada predikat')
             ->emptyStateDescription('Belum ada predikat nilai yang dikonfigurasi.')
             ->emptyStateIcon('heroicon-o-document-chart-bar')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash'),
                 ]),
             ]);
 

@@ -23,6 +23,8 @@ use App\Models\Subject;
 use App\Models\Tutor;
 use App\Models\User;
 use App\Observers\AuditLogObserver;
+use App\Support\ReferenceDataCache;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -41,9 +43,9 @@ class AppServiceProvider extends ServiceProvider
     {
         try {
             if (Schema::hasTable('school_profiles')) {
-                $school = SchoolProfile::first();
-                if ($school?->name) {
-                    config(['app.name' => $school->name]);
+                $school = ReferenceDataCache::schoolProfile();
+                if ($school['name'] ?? null) {
+                    config(['app.name' => $school['name']]);
                 }
             }
         } catch (\Throwable) {
@@ -51,22 +53,22 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('filament.logo', function (ViewInstance $view): void {
             try {
-                $school = once(fn (): ?SchoolProfile => SchoolProfile::first());
+                $school = ReferenceDataCache::schoolProfile();
                 $logoBase64 = null;
 
-                if (filled($school?->logo)) {
+                if (filled($school['logo'] ?? null)) {
                     foreach (['public', 'local'] as $disk) {
                         if (! config("filesystems.disks.{$disk}")) {
                             continue;
                         }
 
                         try {
-                            if (! Storage::disk($disk)->exists($school->logo)) {
+                            if (! Storage::disk($disk)->exists($school['logo'])) {
                                 continue;
                             }
 
-                            $mime = Storage::disk($disk)->mimeType($school->logo) ?? 'image/png';
-                            $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($school->logo));
+                            $mime = Storage::disk($disk)->mimeType($school['logo']) ?? 'image/png';
+                            $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($school['logo']));
                         } catch (\Throwable) {
                             continue;
                         }
@@ -76,7 +78,7 @@ class AppServiceProvider extends ServiceProvider
                 }
 
                 $view->with([
-                    'school' => $school,
+                    'school' => $school ? (object) $school : null,
                     'logoBase64' => $logoBase64,
                 ]);
             } catch (\Throwable) {
@@ -113,6 +115,23 @@ class AppServiceProvider extends ServiceProvider
         foreach ($models as $model) {
             $model::observe(AuditLogObserver::class);
         }
+
+        foreach ([
+            AcademicYear::class,
+            Classes::class,
+            ClassLearner::class,
+            HomeroomTeacher::class,
+            SchoolProfile::class,
+            Semester::class,
+        ] as $model) {
+            $model::saved(static function (Model $model): void {
+                ReferenceDataCache::invalidate();
+            });
+            $model::deleted(static function (Model $model): void {
+                ReferenceDataCache::invalidate();
+            });
+        }
+
         if (app()->environment('production')) {
             URL::forceScheme('https');
         }

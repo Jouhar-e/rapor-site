@@ -15,11 +15,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'name',
     'description',
     'status',
+    'is_archived',
 ])]
 class Classes extends Model
 {
     /** @use HasFactory<ClassesFactory> */
     use HasFactory;
+
+    protected $attributes = [
+        'is_archived' => false,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_archived' => 'boolean',
+        ];
+    }
 
     public function program(): BelongsTo
     {

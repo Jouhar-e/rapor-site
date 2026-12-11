@@ -4,9 +4,12 @@ namespace App\Policies;
 
 use App\Models\HomeroomNote;
 use App\Models\User;
+use App\Policies\Concerns\ScopesToHomeroomClass;
 
 class HomeroomNotePolicy
 {
+    use ScopesToHomeroomClass;
+
     public function viewAny(User $user): bool
     {
         return $user->can('homeroom-note.view');
@@ -14,7 +17,8 @@ class HomeroomNotePolicy
 
     public function view(User $user, HomeroomNote $homeroomNote): bool
     {
-        return $user->can('homeroom-note.view');
+        return $user->can('homeroom-note.view')
+            && $this->canAccessLearnerRecord($user, (int) $homeroomNote->learner_id, (int) $homeroomNote->academic_year_id);
     }
 
     public function create(User $user): bool
@@ -24,12 +28,14 @@ class HomeroomNotePolicy
 
     public function update(User $user, HomeroomNote $homeroomNote): bool
     {
-        return $user->can('homeroom-note.edit');
+        return $user->can('homeroom-note.edit')
+            && $this->canAccessLearnerRecord($user, (int) $homeroomNote->learner_id, (int) $homeroomNote->academic_year_id);
     }
 
     public function delete(User $user, HomeroomNote $homeroomNote): bool
     {
-        return $user->can('homeroom-note.delete');
+        return $user->can('homeroom-note.delete')
+            && $this->canAccessLearnerRecord($user, (int) $homeroomNote->learner_id, (int) $homeroomNote->academic_year_id);
     }
 
     public function restore(User $user, HomeroomNote $homeroomNote): bool

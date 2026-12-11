@@ -15,12 +15,13 @@ class ManageSubjects extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'),
             Action::make('import')
-                ->label('Import Mata Pelajaran')
+                ->label('Impor Mata Pelajaran')
                 ->icon('heroicon-o-arrow-up-tray')
-                ->color('primary')
+                ->color('success')
+                ->outlined()
                 ->url(fn (): string => ImportSubject::getUrl()),
-            CreateAction::make(),
         ];
     }
 }

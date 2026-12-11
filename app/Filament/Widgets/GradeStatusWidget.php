@@ -43,8 +43,10 @@ class GradeStatusWidget extends Widget
         }
 
         $classes = Classes::where('status', 'aktif')
+            ->where('is_archived', false)
             ->with('program', 'phase')
             ->get();
+        $classes = $classes->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
 
         $learnersByClass = ClassLearner::whereIn('class_id', $classes->pluck('id'))
             ->where('academic_year_id', $activeSemester->academic_year_id)
@@ -66,7 +68,7 @@ class GradeStatusWidget extends Widget
                 ->values();
 
             $totalLearners = $ids->count();
-            $statusesByLearner = $gradeStatuses->only($ids->all());
+            $statusesByLearner = $gradeStatuses->toBase()->only($ids->all());
 
             $completedLearners = $statusesByLearner->filter(
                 fn ($rows) => $rows->pluck('status')->intersect(['published', 'locked'])->isNotEmpty()
@@ -103,7 +105,7 @@ class GradeStatusWidget extends Widget
                     default => 'gray',
                 },
             ];
-        })->sortByDesc('percentage')->values();
+        })->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
 
         if ($this->programFilter !== 'Semua') {
             $rows = $rows->filter(

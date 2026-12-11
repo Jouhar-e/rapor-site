@@ -2,30 +2,33 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
 use App\Filament\Resources\Grades\GradeResource;
-use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\HomeroomTeacher;
 use App\Models\ImportHistory;
-use App\Models\Semester;
+use App\Models\Subject;
 use App\Services\ImportService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ImportGrade extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
@@ -33,9 +36,9 @@ class ImportGrade extends Page implements HasTable
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $title = 'Import Nilai';
+    protected static ?string $title = 'Impor Nilai';
 
-    protected ?string $heading = 'Import Nilai';
+    protected ?string $heading = 'Impor Nilai';
 
     protected string $view = 'filament.pages.import-grade';
 
@@ -58,26 +61,117 @@ class ImportGrade extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $user = Auth::user();
+        $defaultClassId = null;
+
+        if ($user && ! $user->hasRole('admin')) {
+            $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+            if ($homeroomClassIds->count() === 1) {
+                $defaultClassId = (int) $homeroomClassIds->first();
+            }
+        }
+
+        $this->form->fill([
+            'class_id' => $defaultClassId,
+        ]);
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    protected function getAccessibleClassOptions(): array
+    {
+        $user = Auth::user();
+
+        if (! $user) {
+            return [];
+        }
+
+        if ($user->hasRole('admin')) {
+            return Classes::where('status', 'aktif')
+                ->orderBy('name')
+                ->pluck('name', 'id')
+                ->toArray();
+        }
+
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+        if ($homeroomClassIds->isEmpty()) {
+            return [];
+        }
+
+        return Classes::where('status', 'aktif')
+            ->whereIn('id', $homeroomClassIds)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                Grid::make(3)
+                Grid::make(2)
                     ->schema([
                         Select::make('academic_year_id')
                             ->label('Tahun Ajaran')
-                            ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                            ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set): void {
+                                $activeSemester = filled($state)
+                                    ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                                    : null;
+                                $set('semester_id', $activeSemester['id'] ?? null);
+                            })
                             ->required(),
                         Select::make('semester_id')
                             ->label('Semester')
-                            ->options(fn () => Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false)->where('is_active', true))->pluck('name', 'id'))
+                            ->options(fn (callable $get): array => ReferenceDataCache::semesterOptions(
+                                filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                            ))
+                            ->default(function (): ?int {
+                                $activeYear = ReferenceDataCache::activeAcademicYear();
+
+                                return $activeYear
+                                    ? (ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])['id'] ?? null)
+                                    : null;
+                            })
+                            ->live()
+                            ->required(),
+                        Select::make('class_id')
+                            ->label('Kelas')
+                            ->options(fn (): array => $this->getAccessibleClassOptions())
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->afterStateUpdated(function (Set $set): void {
+                                $set('subject_id', null);
+                            })
                             ->required(),
                         Select::make('subject_id')
                             ->label('Mata Pelajaran')
-                            ->options(fn (): array => GradeResource::getSubjectOptions())
+                            ->options(function (Get $get): array {
+                                $classId = $get('class_id');
+
+                                if (! filled($classId)) {
+                                    return [];
+                                }
+
+                                $accessibleClassIds = array_map('intval', array_keys($this->getAccessibleClassOptions()));
+
+                                if (! in_array((int) $classId, $accessibleClassIds, true)) {
+                                    return [];
+                                }
+
+                                return Subject::where('class_id', (int) $classId)
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->toArray();
+                            })
+                            ->placeholder(fn (Get $get): string => filled($get('class_id')) ? 'Pilih mata pelajaran' : 'Pilih kelas terlebih dahulu')
+                            ->searchable()
                             ->required(),
                     ]),
                 FileUpload::make('file')
@@ -103,14 +197,34 @@ class ImportGrade extends Page implements HasTable
             return;
         }
 
+        $accessibleClassIds = array_map('intval', array_keys($this->getAccessibleClassOptions()));
+
+        if (! in_array((int) ($state['class_id'] ?? 0), $accessibleClassIds, true)) {
+            $this->addError('data.class_id', 'Anda tidak memiliki akses ke kelas yang dipilih.');
+
+            return;
+        }
+
+        $subjectMatchesClass = Subject::where('id', $state['subject_id'])
+            ->where('class_id', $state['class_id'])
+            ->exists();
+
+        if (! $subjectMatchesClass) {
+            $this->addError('data.subject_id', 'Mata pelajaran tidak terdaftar pada kelas yang dipilih.');
+
+            return;
+        }
+
         $this->previewXlsx($file, $state);
     }
 
     protected function previewXlsx($file, array $state): void
     {
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -158,6 +272,7 @@ class ImportGrade extends Page implements HasTable
             'import_grade_headers' => $headers,
             'import_grade_academic_year_id' => $state['academic_year_id'],
             'import_grade_semester_id' => $state['semester_id'],
+            'import_grade_class_id' => $state['class_id'],
             'import_grade_subject_id' => $state['subject_id'],
         ]);
 
@@ -169,14 +284,19 @@ class ImportGrade extends Page implements HasTable
     public function executeImport(): void
     {
         $records = session('import_grade_data', []);
+        $academicYearId = session('import_grade_academic_year_id');
+        $semesterId = session('import_grade_semester_id');
+        $classId = session('import_grade_class_id');
+        $subjectId = session('import_grade_subject_id');
 
-        if (empty($records)) {
+        if (empty($records) || ! $academicYearId || ! $semesterId || ! $classId || ! $subjectId) {
+            $this->notifyImportSessionExpired();
+
             return;
         }
 
-        $academicYearId = session('import_grade_academic_year_id');
-        $semesterId = session('import_grade_semester_id');
-        $subjectId = session('import_grade_subject_id');
+        $accessibleClassIds = array_map('intval', array_keys($this->getAccessibleClassOptions()));
+        abort_unless(in_array((int) $classId, $accessibleClassIds, true), 403);
 
         $mapped = [];
 
@@ -190,6 +310,7 @@ class ImportGrade extends Page implements HasTable
                 'name' => $row['name'] ?? '',
                 'birth_date' => $row['birth_date'] ?? '',
                 'mother_name' => $row['mother_name'] ?? '',
+                'class_id' => $classId,
                 'subject_id' => $subjectId,
                 'academic_year_id' => $academicYearId,
                 'semester_id' => $semesterId,
@@ -202,7 +323,7 @@ class ImportGrade extends Page implements HasTable
         }
 
         $service = app(ImportService::class);
-        $result = $service->importGrades($mapped);
+        $result = $service->importGrades($mapped, (int) $classId);
 
         $history = ImportHistory::create([
             'type' => 'grade',
@@ -227,7 +348,8 @@ class ImportGrade extends Page implements HasTable
 
         session()->forget([
             'import_grade_data', 'import_grade_headers',
-            'import_grade_academic_year_id', 'import_grade_semester_id', 'import_grade_subject_id',
+            'import_grade_academic_year_id', 'import_grade_semester_id',
+            'import_grade_class_id', 'import_grade_subject_id',
         ]);
         $this->step = 3;
     }
@@ -280,10 +402,10 @@ class ImportGrade extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -293,48 +415,25 @@ class ImportGrade extends Page implements HasTable
     {
         return [
             GradeResource::getUrl('index') => 'Nilai',
-            'Import Nilai',
+            'Impor Nilai',
         ];
     }
 
     protected function getHeaderActions(): array
     {
-        $actions = [];
-
-        $myClassIds = HomeroomTeacher::where('user_id', Auth::id())->pluck('class_id');
-
-        if ($myClassIds->count() === 1) {
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
+        return [
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
+                ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
-                ->url(route('grade.template', ['class' => $myClassIds->first()]));
-        } else {
-            $options = $myClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $myClassIds)->pluck('name', 'id')
-                : Classes::pluck('name', 'id');
-
-            $actions[] = Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('success')
-                ->form([
-                    Select::make('class_id')
-                        ->label('Pilih Kelas')
-                        ->options($options)
-                        ->required(),
-                ])
-                ->action(function (array $data) {
-                    $this->redirect(route('grade.template', ['class' => $data['class_id']]));
-                });
-        }
-
-        $actions[] = Action::make('back')
-            ->label('Kembali ke Input Nilai')
-            ->icon('heroicon-o-arrow-left')
-            ->url(fn (): string => GradeResource::getUrl('index'))
-            ->color('gray');
-
-        return $actions;
+                ->url(fn (): string => route('grade.template', [
+                    'class' => filled($this->data['class_id'] ?? null) ? (int) $this->data['class_id'] : null,
+                ])),
+            Action::make('back')->outlined()
+                ->label('Kembali ke Input Nilai')
+                ->icon('heroicon-o-arrow-left')
+                ->url(fn (): string => GradeResource::getUrl('index'))
+                ->color('gray'),
+        ];
     }
 }

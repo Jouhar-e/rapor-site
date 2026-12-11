@@ -11,7 +11,10 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use SensitiveParameter;
 
 class EditProfile extends BaseEditProfile
 {
@@ -82,23 +85,38 @@ class EditProfile extends BaseEditProfile
         return $schema->components($components);
     }
 
-    protected function mutateFormDataBeforeSave(array $data): array
+    /** @var array<string, mixed> */
+    protected array $pendingTutorData = [];
+
+    protected function mutateFormDataBeforeSave(#[SensitiveParameter] array $data): array
     {
-        $tutorData = [];
+        $this->pendingTutorData = [];
+
         foreach ($data as $key => $value) {
             if (str_starts_with($key, 'tutor_')) {
-                $tutorData[substr($key, 6)] = $value;
+                $this->pendingTutorData[substr($key, 6)] = $value;
                 unset($data[$key]);
             }
         }
 
-        if (! empty($tutorData)) {
-            $tutor = Tutor::where('user_id', Auth::id())->first();
-            if ($tutor) {
-                $tutor->update($tutorData);
-            }
-        }
-
         return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, #[SensitiveParameter] array $data): Model
+    {
+        return DB::transaction(function () use ($record, $data): Model {
+            $updatedRecord = parent::handleRecordUpdate($record, $data);
+
+            if (! empty($this->pendingTutorData)) {
+                $tutor = Tutor::where('user_id', $record->getKey())->first();
+                $tutor?->update($this->pendingTutorData);
+                $this->pendingTutorData = [];
+            }
+
+            return $updatedRecord;
+        });
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\BackupHistories\Pages;
 
 use App\Filament\Resources\BackupHistories\BackupHistoryResource;
-use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 
 class ManageBackupHistories extends ManageRecords
@@ -12,8 +11,6 @@ class ManageBackupHistories extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [
-            CreateAction::make(),
-        ];
+        return [];
     }
 }

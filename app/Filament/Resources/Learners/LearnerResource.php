@@ -172,19 +172,28 @@ class LearnerResource extends Resource
                     ->getStateUsing(fn (Model $record): string => $record->activeClassLearner?->academicYear?->name ?? '-'),
                 TextColumn::make('nis')
                     ->label('NIS')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('nisn')
                     ->label('NISN')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('name')
                     ->label('Nama')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('gender')
                     ->label('L/P')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('birth_place')
                     ->label('Tempat Lahir')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('birth_date')
                     ->label('Tgl Lahir')
                     ->date()
@@ -192,6 +201,7 @@ class LearnerResource extends Resource
                 TextColumn::make('phone')
                     ->label('Telepon')
                     ->searchable()
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')
                     ->label('Status')
@@ -232,11 +242,10 @@ class LearnerResource extends Resource
                     )),
             ])
             ->recordActions([
-                ViewAction::make()
-                    ->label('Profil')
+                ViewAction::make()->label('Profil')->color('gray')->outlined()->button()->icon('heroicon-o-eye')
                     ->url(fn (Model $record): string => route('filament.admin.resources.learners.profile', $record)),
-                EditAction::make(),
-                DeleteAction::make()
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square'),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash')
                     ->before(function (DeleteAction $action, Learner $record) {
                         if ($record->grades()->count() > 0) {
                             Notification::make()
@@ -282,11 +291,11 @@ class LearnerResource extends Resource
                     }),
             ])
             ->emptyStateHeading('Belum ada warga belajar')
-            ->emptyStateDescription('Belum ada warga belajar yang terdaftar.')
+            ->emptyStateDescription('Belum ada warga belajar. Gunakan tombol Buat atau Impor di atas untuk menambahkan peserta didik.')
             ->emptyStateIcon('heroicon-o-user-group')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash')
                         ->before(function (DeleteBulkAction $action, $records) {
                             foreach ($records as $record) {
                                 if ($record->classLearners()->count() > 0 || $record->grades()->count() > 0 || $record->attendances()->count() > 0 || $record->learnerExtracurriculars()->count() > 0) {

@@ -9,6 +9,7 @@ use App\Models\ClassLearner;
 use App\Models\Grade;
 use App\Models\Learner;
 use App\Models\Semester;
+use App\Models\Subject;
 use App\Models\Tutor;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -41,23 +42,23 @@ class DashboardService
         $attendanceSummary = ['sick' => 0, 'permission' => 0, 'absent' => 0];
 
         if ($activeSemester) {
-            $gradeCount = $this->grade
+            $gradeStats = $this->grade
                 ->where('semester_id', $activeSemester->id)
-                ->count();
+                ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as published_count")
+                ->first();
 
-            $publishedGradeCount = $this->grade
-                ->where('semester_id', $activeSemester->id)
-                ->where('status', 'published')
-                ->count();
+            $gradeCount = (int) ($gradeStats?->total ?? 0);
+            $publishedGradeCount = (int) ($gradeStats?->published_count ?? 0);
 
-            $attendanceRecords = $this->attendance
+            $attendanceStats = $this->attendance
                 ->where('semester_id', $activeSemester->id)
-                ->get();
+                ->selectRaw('COALESCE(SUM(sick), 0) as sick, COALESCE(SUM(permission), 0) as permission, COALESCE(SUM(absent), 0) as absent')
+                ->first();
 
             $attendanceSummary = [
-                'sick' => $attendanceRecords->sum('sick'),
-                'permission' => $attendanceRecords->sum('permission'),
-                'absent' => $attendanceRecords->sum('absent'),
+                'sick' => (int) ($attendanceStats?->sick ?? 0),
+                'permission' => (int) ($attendanceStats?->permission ?? 0),
+                'absent' => (int) ($attendanceStats?->absent ?? 0),
             ];
         }
 
@@ -89,6 +90,7 @@ class DashboardService
                 'total_learners' => 0,
                 'total_grades' => 0,
                 'pending_grades' => 0,
+                'incomplete_attendance' => 0,
             ];
         }
 
@@ -98,38 +100,46 @@ class DashboardService
                 ? $this->semester->where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
                 : null;
 
-            $classIds = $homeroomClasses->pluck('classes.id')->filter()->values();
+            $classIds = $homeroomClasses->pluck('classes.id')->filter()->unique()->values();
 
-            $learnerCount = $classIds->isNotEmpty()
-                ? $this->learner->whereHas('classLearners', fn ($q) => $q->whereIn('class_id', $classIds))->count()
-                : 0;
+            $learnerIds = $classIds->isNotEmpty()
+                ? ClassLearner::whereIn('class_id', $classIds)
+                    ->when($activeYear, fn ($q) => $q->where('academic_year_id', $activeYear->id))
+                    ->distinct('learner_id')
+                    ->pluck('learner_id')
+                : collect();
 
+            $learnerCount = $learnerIds->count();
             $gradeCount = 0;
             $pendingGradeCount = 0;
+            $completedAttendance = 0;
 
-            if ($activeSemester && $classIds->isNotEmpty()) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-
-                $gradeCount = $this->grade
+            if ($activeSemester && $learnerIds->isNotEmpty()) {
+                $gradeStats = $this->grade
                     ->whereIn('learner_id', $learnerIds)
                     ->where('semester_id', $activeSemester->id)
-                    ->count();
+                    ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as pending_count")
+                    ->first();
 
-                $pendingGradeCount = $this->grade
+                $gradeCount = (int) ($gradeStats?->total ?? 0);
+                $pendingGradeCount = (int) ($gradeStats?->pending_count ?? 0);
+
+                $completedAttendance = $this->attendance
                     ->whereIn('learner_id', $learnerIds)
                     ->where('semester_id', $activeSemester->id)
-                    ->where('status', 'draft')
-                    ->count();
+                    ->distinct('learner_id')
+                    ->count('learner_id');
             }
 
             return [
                 'total_classes' => $homeroomClasses->count(),
                 'total_subjects' => $classIds->isNotEmpty()
-                    ? $classIds->map(fn ($id) => $this->classes->find($id)?->subjects()->count())->sum()
+                    ? Subject::whereIn('class_id', $classIds)->count()
                     : 0,
                 'total_learners' => $learnerCount,
                 'total_grades' => $gradeCount,
                 'pending_grades' => $pendingGradeCount,
+                'incomplete_attendance' => max(0, $learnerCount - $completedAttendance),
             ];
         });
     }

@@ -4,14 +4,13 @@ namespace App\Filament\Resources\Grades;
 
 use App\Filament\Resources\Grades\Pages\ManageGradePivot;
 use App\Filament\Resources\Grades\Pages\ManageGrades;
-use App\Models\Classes;
 use App\Models\ClassLearner;
 use App\Models\Grade;
 use App\Models\HomeroomTeacher;
 use App\Models\Learner;
-use App\Models\Semester;
 use App\Models\Subject;
 use App\Services\GradeService;
+use App\Support\ReferenceDataCache;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -64,25 +63,78 @@ class GradeResource extends Resource
                     ->icon('heroicon-o-academic-cap')
                     ->schema([
                         Grid::make(2)->schema([
+                            Select::make('academic_year_id')
+                                ->label('Tahun Ajaran')
+                                ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                                ->live()
+                                ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
+                                ->afterStateUpdated(function (Set $set, $state): void {
+                                    $set('learner_id', null);
+                                    $activeSemester = filled($state)
+                                        ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                                        : null;
+                                    $set('semester_id', $activeSemester['id'] ?? null);
+                                })
+                                ->required(),
+                            Select::make('semester_id')
+                                ->label('Semester')
+                                ->options(fn (Get $get): array => ReferenceDataCache::semesterOptions(
+                                    filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                                ))
+                                ->default(function (): ?int {
+                                    $activeYear = ReferenceDataCache::activeAcademicYear();
+
+                                    return $activeYear
+                                        ? (ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])['id'] ?? null)
+                                        : null;
+                                })
+                                ->required(),
+                            Select::make('class_id')
+                                ->label('Kelas')
+                                ->options(fn (): array => static::getFormClassOptions())
+                                ->default(fn (): ?int => static::getDefaultFormClassId())
+                                ->dehydrated(false)
+                                ->required()
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->columnSpanFull()
+                                ->afterStateUpdated(function (Set $set): void {
+                                    $set('learner_id', null);
+                                    $set('subject_id', null);
+                                })
+                                ->afterStateHydrated(function (Set $set, $record): void {
+                                    if ($record === null) {
+                                        return;
+                                    }
+
+                                    $classId = null;
+
+                                    if (filled($record->learner_id) && filled($record->academic_year_id)) {
+                                        $classId = ClassLearner::where('learner_id', $record->learner_id)
+                                            ->where('academic_year_id', $record->academic_year_id)
+                                            ->value('class_id');
+                                    }
+
+                                    $classId ??= $record->subject?->class_id;
+
+                                    if ($classId !== null) {
+                                        $set('class_id', $classId);
+                                    }
+                                }),
                             Select::make('learner_id')
                                 ->label('Peserta Didik')
-                                ->options(fn ($livewire = null): array => static::getLearnerOptions($livewire))
+                                ->options(fn (Get $get): array => static::getFormLearnerOptions($get('class_id'), $get('academic_year_id')))
+                                ->placeholder(fn (Get $get): string => blank($get('class_id')) ? 'Pilih kelas terlebih dahulu' : 'Pilih peserta didik')
                                 ->live()
                                 ->afterStateUpdated(fn (Set $set) => $set('subject_id', null))
                                 ->searchable()
                                 ->required(),
                             Select::make('subject_id')
                                 ->label('Mata Pelajaran')
-                                ->options(fn (Get $get, $livewire = null): array => static::getSubjectOptions($get('learner_id'), $livewire, $get('subject_id')))
+                                ->options(fn (Get $get): array => static::getFormSubjectOptions($get('class_id')))
+                                ->placeholder(fn (Get $get): string => blank($get('class_id')) ? 'Pilih kelas terlebih dahulu' : 'Pilih mata pelajaran')
                                 ->searchable()
-                                ->required(),
-                            Select::make('academic_year_id')
-                                ->label('Tahun Ajaran')
-                                ->relationship('academicYear', 'name', fn ($query) => $query->where('is_archived', false))
-                                ->required(),
-                            Select::make('semester_id')
-                                ->label('Semester')
-                                ->relationship('semester', 'name', fn ($query) => $query->whereHas('academicYear', fn ($q) => $q->where('is_archived', false)))
                                 ->required(),
                         ]),
                     ]),
@@ -95,24 +147,32 @@ class GradeResource extends Resource
                             TextInput::make('task_score')
                                 ->label('Nilai Tugas')
                                 ->numeric()
+                                ->minValue(0)
+                                ->maxValue(100)
                                 ->default(null)
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::updateFinalScore($get, $set)),
                             TextInput::make('pts_score')
                                 ->label('Nilai PTS')
                                 ->numeric()
+                                ->minValue(0)
+                                ->maxValue(100)
                                 ->default(null)
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::updateFinalScore($get, $set)),
                             TextInput::make('pas_score')
                                 ->label('Nilai PAS')
                                 ->numeric()
+                                ->minValue(0)
+                                ->maxValue(100)
                                 ->default(null)
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::updateFinalScore($get, $set)),
                             TextInput::make('practice_score')
                                 ->label('Nilai Praktik')
                                 ->numeric()
+                                ->minValue(0)
+                                ->maxValue(100)
                                 ->default(null)
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::updateFinalScore($get, $set)),
@@ -164,6 +224,81 @@ class GradeResource extends Resource
             ]);
     }
 
+    /** @return array<int|string, string> */
+    protected static function getFormClassOptions(): array
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user) {
+            return [];
+        }
+
+        if ($user->hasRole('admin')) {
+            return ReferenceDataCache::classOptions();
+        }
+
+        $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+        return ReferenceDataCache::classOptions(classIds: $classIds->all());
+    }
+
+    protected static function getDefaultFormClassId(): ?int
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user || $user->hasRole('admin')) {
+            return null;
+        }
+
+        $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
+
+        return $classIds->count() === 1 ? (int) $classIds->first() : null;
+    }
+
+    protected static function isFormClassAccessible(mixed $classId): bool
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user || blank($classId)) {
+            return false;
+        }
+
+        return $user->hasRole('admin')
+            || HomeroomTeacher::where('user_id', $user->id)
+                ->where('class_id', $classId)
+                ->exists();
+    }
+
+    /** @return array<int|string, string> */
+    protected static function getFormLearnerOptions(mixed $classId, mixed $academicYearId): array
+    {
+        if (! static::isFormClassAccessible($classId) || blank($academicYearId)) {
+            return [];
+        }
+
+        $learnerIds = ClassLearner::where('class_id', $classId)
+            ->where('academic_year_id', $academicYearId)
+            ->pluck('learner_id');
+
+        return Learner::whereIn('id', $learnerIds)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
+    }
+
+    /** @return array<int|string, string> */
+    protected static function getFormSubjectOptions(mixed $classId): array
+    {
+        if (! static::isFormClassAccessible($classId)) {
+            return [];
+        }
+
+        return Subject::where('class_id', $classId)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -172,57 +307,76 @@ class GradeResource extends Resource
             ->recordTitleAttribute('id')
             ->modifyQueryUsing(function (Builder $query) {
                 $user = Filament::auth()->user();
-                $classIds = HomeroomTeacher::where('user_id', $user->id)
-                    ->pluck('class_id');
-
-                if ($classIds->isNotEmpty()) {
-                    $learnerIds = ClassLearner::whereIn('class_id', $classIds)
-                        ->pluck('learner_id');
-
-                    $query->whereIn('learner_id', $learnerIds);
-
-                    return;
-                }
+                $query->with([
+                    'learner:id,name',
+                    'subject:id,name',
+                    'academicYear:id,name',
+                    'semester:id,name',
+                ]);
 
                 if (! $user->hasRole('admin')) {
-                    $query->whereRaw('0 = 1');
+                    $query->whereExists(function ($subQuery) use ($user) {
+                        $subQuery->selectRaw('1')
+                            ->from('class_learners as cl_filter')
+                            ->whereColumn('cl_filter.learner_id', 'grades.learner_id')
+                            ->whereColumn('cl_filter.academic_year_id', 'grades.academic_year_id')
+                            ->whereIn(
+                                'cl_filter.class_id',
+                                HomeroomTeacher::query()->select('class_id')->where('user_id', $user->id),
+                            );
+                    });
+
                 }
             })
             ->columns([
                 TextColumn::make('learner.name')
                     ->label('Peserta Didik')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('subject.name')
                     ->label('Mata Pelajaran')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('academicYear.name')
                     ->label('Tahun Akademik')
                     ->searchable()
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('semester.name')
                     ->label('Semester')
                     ->searchable()
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('task_score')
                     ->label('Tugas')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('pts_score')
                     ->label('PTS')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('pas_score')
                     ->label('PAS')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('practice_score')
                     ->label('Praktik')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('final_score')
                     ->label('Nilai Akhir')
                     ->numeric()
                     ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums'])
                     ->weight('bold'),
                 TextColumn::make('predicate')
                     ->label('Predikat')
@@ -234,6 +388,7 @@ class GradeResource extends Resource
                         'D' => 'danger',
                         default => 'gray',
                     })
+                    ->sortable()
                     ->searchable(),
                 TextColumn::make('status')
                     ->label('Status')
@@ -250,6 +405,7 @@ class GradeResource extends Resource
                         'locked' => 'Terkunci',
                         default => $state,
                     })
+                    ->sortable()
                     ->searchable(),
                 TextColumn::make('updated_at')
                     ->label('Diperbarui')
@@ -265,11 +421,11 @@ class GradeResource extends Resource
                         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
 
                         if ($homeroomClassIds->isNotEmpty()) {
-                            return Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')->toArray();
+                            return ReferenceDataCache::classOptions(classIds: $homeroomClassIds->all());
                         }
 
                         if ($user->hasRole('admin')) {
-                            return Classes::pluck('name', 'id')->toArray();
+                            return ReferenceDataCache::classOptions();
                         }
 
                         return [];
@@ -283,9 +439,13 @@ class GradeResource extends Resource
                             return $query;
                         }
 
-                        $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-
-                        return $query->whereIn('learner_id', $learnerIds);
+                        return $query->whereExists(function ($subQuery) use ($classIds) {
+                            $subQuery->selectRaw('1')
+                                ->from('class_learners as cl_filter')
+                                ->whereColumn('cl_filter.learner_id', 'grades.learner_id')
+                                ->whereColumn('cl_filter.academic_year_id', 'grades.academic_year_id')
+                                ->whereIn('cl_filter.class_id', $classIds);
+                        });
                     }),
                 SelectFilter::make('subject_id')
                     ->label('Mata Pelajaran')
@@ -294,7 +454,8 @@ class GradeResource extends Resource
                     ->multiple(),
                 SelectFilter::make('academic_year_id')
                     ->label('Tahun Ajaran')
-                    ->relationship('academicYear', 'name', fn ($query) => $query->where('is_archived', false)->where('is_active', true))
+                    ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                    ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
                     ->placeholder('Semua Tahun Ajaran'),
                 SelectFilter::make('semester_id')
                     ->label('Semester')
@@ -303,26 +464,22 @@ class GradeResource extends Resource
                         $filters = $livewire->tableFilters;
                         $academicYearId = $filters['academic_year_id']['value'] ?? null;
 
-                        $query = Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false));
-
-                        if ($academicYearId) {
-                            $query->where('academic_year_id', $academicYearId);
-                        }
-
-                        return $query->pluck('name', 'id')->toArray();
+                        return ReferenceDataCache::semesterOptions(
+                            filled($academicYearId) ? (int) $academicYearId : null,
+                        );
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make()
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square'),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash')
                     ->visible(fn () => auth()->check()),
             ])
             ->emptyStateHeading('Belum ada nilai')
-            ->emptyStateDescription('Belum ada data nilai yang tercatat.')
+            ->emptyStateDescription('Belum ada nilai untuk pilihan saat ini. Gunakan tombol Buat Nilai atau Impor Nilai di atas untuk menambahkan data.')
             ->emptyStateIcon('heroicon-o-document-text')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash')
                         ->visible(fn () => auth()->check()),
                 ]),
             ]);

@@ -12,6 +12,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
@@ -48,10 +49,46 @@ class PromotionWizard extends Page
         ];
     }
 
+    public function applyBulkOutcome(): void
+    {
+        $service = app(PromotionService::class);
+        $updated = 0;
+
+        foreach ($this->previewData as $mapping) {
+            foreach ($mapping['learners'] as $learner) {
+                if (! in_array((string) $learner->id, array_map('strval', $this->selectedLearnerIds), true)
+                    && ! in_array($learner->id, $this->selectedLearnerIds, true)) {
+                    continue;
+                }
+
+                if (array_key_exists($this->bulkOutcome, $mapping['status_options'])) {
+                    $this->learnerDecisions[$learner->id] = $this->bulkOutcome;
+                    $updated++;
+                }
+            }
+        }
+
+        if ($updated === 0) {
+            Notification::make()
+                ->warning()
+                ->title('Tidak ada pilihan yang diperbarui')
+                ->body('Pilih peserta didik dan status yang sesuai dengan kelas sumber.')
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->success()
+            ->title('Status peserta didik diperbarui')
+            ->body("Status {$updated} peserta didik terpilih telah diperbarui.")
+            ->send();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => url('/admin'))
@@ -72,10 +109,18 @@ class PromotionWizard extends Page
 
     public array $executionResult = [];
 
+    public array $learnerDecisions = [];
+
+    public array $selectedLearnerIds = [];
+
+    public string $bulkOutcome = PromotionMapping::STATUS_PROMOTED;
+
     public function mount(): void
     {
         $this->form->fill([
             'mappings' => [],
+            'activate_target_year' => true,
+            'archive_source_year' => false,
         ]);
     }
 
@@ -97,13 +142,31 @@ class PromotionWizard extends Page
                                 ->required()
                                 ->reactive()
                                 ->afterStateUpdated(function (callable $set, $state): void {
-                                    $mappings = $state
-                                        ? PromotionMapping::where('academic_year_id', $state)
+                                    $year = $state ? AcademicYear::find($state) : null;
+                                    $mappings = $year
+                                        ? app(PromotionService::class)->suggestMappings($year)
+                                        : [];
+                                    $existingMappings = $year
+                                        ? PromotionMapping::query()
+                                            ->where('academic_year_id', $year->id)
                                             ->whereNull('promoted_at')
                                             ->get(['source_class_id', 'destination_class_id'])
-                                            ->toArray()
-                                        : [];
+                                            ->keyBy('source_class_id')
+                                        : collect();
+
+                                    $mappings = collect($mappings)
+                                        ->map(function (array $mapping) use ($existingMappings): array {
+                                            $existing = $existingMappings->get($mapping['source_class_id']);
+
+                                            return $existing
+                                                ? [...$mapping, 'destination_class_id' => $existing->destination_class_id]
+                                                : $mapping;
+                                        })
+                                        ->all();
+
                                     $set('mappings', $mappings);
+                                    $this->learnerDecisions = [];
+                                    $this->selectedLearnerIds = [];
                                 }),
                             Select::make('year_option')
                                 ->label('Opsi Tahun Ajaran Tujuan')
@@ -139,6 +202,7 @@ class PromotionWizard extends Page
                                         ->required(fn (callable $get): bool => $get('year_option') === 'new'),
                                     DatePicker::make('new_year_end_date')
                                         ->label('Tanggal Selesai')
+                                        ->after('new_year_start_date')
                                         ->required(fn (callable $get): bool => $get('year_option') === 'new'),
                                 ])->columns(2),
                         ]),
@@ -159,15 +223,27 @@ class PromotionWizard extends Page
                                         ->required()
                                         ->reactive()
                                         ->distinct()
+                                        ->afterStateUpdated(function (callable $set, $state): void {
+                                            $sourceClass = $state ? Classes::find($state) : null;
+                                            $set(
+                                                'destination_class_id',
+                                                $sourceClass
+                                                    ? app(PromotionService::class)->suggestDestinationClass($sourceClass)?->id
+                                                    : null,
+                                            );
+                                        })
                                         ->disableOptionWhen(fn (string $value, callable $get): bool => collect($get('../../mappings') ?? [])
                                             ->where('source_class_id', $value)
                                             ->count() > 1),
                                     Select::make('destination_class_id')
                                         ->label('Kelas Tujuan')
                                         ->options(fn (callable $get): array => $this->getDestinationClassOptions(
-                                            $get('../../dest_academic_year_id')
+                                            $get('../../dest_academic_year_id'),
+                                            $get('../source_class_id'),
                                         ))
-                                        ->required(),
+                                        ->required(fn (callable $get): bool => $this->isDestinationRequired(
+                                            $get('../source_class_id')
+                                        )),
                                 ])
                                 ->columns(2)
                                 ->defaultItems(0)
@@ -181,6 +257,15 @@ class PromotionWizard extends Page
                     Step::make('Konfirmasi')
                         ->icon('heroicon-o-check-circle')
                         ->schema([
+                            Toggle::make('activate_target_year')
+                                ->label('Aktifkan tahun ajaran tujuan')
+                                ->default(true)
+                                ->live(),
+                            Toggle::make('archive_source_year')
+                                ->label('Arsipkan tahun ajaran sumber setelah eksekusi')
+                                ->helperText('Biarkan tidak dicentang jika masih ada kelas lain yang belum dinaikkan/diluluskan.')
+                                ->default(false)
+                                ->live(),
                             View::make('filament.components.promotion-confirmation'),
                         ]),
                 ])
@@ -188,7 +273,7 @@ class PromotionWizard extends Page
                         <x-filament::button
                             type="submit"
                             size="lg"
-                            color="success"
+                            color="primary"
                             icon="heroicon-o-check-circle"
                         >
                             Konfirmasi & Eksekusi
@@ -222,18 +307,22 @@ class PromotionWizard extends Page
             ->toArray();
     }
 
-    public function getDestinationClassOptions(?int $academicYearId): array
+    public function getDestinationClassOptions(?int $academicYearId, ?int $sourceClassId = null): array
     {
-        $query = Classes::query()->orderBy('name');
+        $sourceClass = $sourceClassId ? Classes::find($sourceClassId) : null;
+        $programId = $sourceClass
+            ? app(PromotionService::class)->destinationProgramFor($sourceClass)?->id
+            : null;
 
-        if ($academicYearId) {
-            $query->where(function ($q) use ($academicYearId): void {
-                $q->whereHas('classLearners', fn ($sq) => $sq->where('academic_year_id', $academicYearId))
-                    ->orWhere('status', 'aktif');
-            });
+        if ($sourceClass && ! $programId) {
+            return [];
         }
 
-        return $query->pluck('name', 'id')->toArray();
+        return Classes::query()
+            ->when($programId, fn ($query) => $query->where('program_id', $programId))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
     }
 
     public function generatePreview(): void
@@ -246,9 +335,11 @@ class PromotionWizard extends Page
 
         foreach (($data['mappings'] ?? []) as $mapping) {
             $sourceClass = Classes::find($mapping['source_class_id']);
-            $destClass = Classes::find($mapping['destination_class_id']);
+            $destClass = filled($mapping['destination_class_id'] ?? null)
+                ? Classes::find($mapping['destination_class_id'])
+                : null;
 
-            if (! $sourceClass || ! $destClass) {
+            if (! $sourceClass) {
                 continue;
             }
 
@@ -256,11 +347,16 @@ class PromotionWizard extends Page
             $count = $candidates->count();
             $totalLearners += $count;
 
+            foreach ($candidates as $learner) {
+                $this->learnerDecisions[$learner->id] ??= $service->defaultOutcome($sourceClass);
+            }
+
             $preview[] = [
                 'source_class' => $sourceClass,
                 'destination_class' => $destClass,
                 'learners' => $candidates,
                 'count' => $count,
+                'status_options' => $service->outcomeOptions($sourceClass),
             ];
         }
 
@@ -287,7 +383,7 @@ class PromotionWizard extends Page
         $data = $this->form->getState();
 
         $mappings = collect($data['mappings'] ?? [])
-            ->filter(fn (array $mapping): bool => filled($mapping['source_class_id'] ?? null) && filled($mapping['destination_class_id'] ?? null))
+            ->filter(fn (array $mapping): bool => filled($mapping['source_class_id'] ?? null))
             ->values();
 
         $sourceYear = AcademicYear::find($data['source_academic_year_id'] ?? null);
@@ -334,10 +430,13 @@ class PromotionWizard extends Page
                     ]);
                 }
 
-                $promotions = $service->executePromotions($sourceYear, $destYear);
-
-                $service->archiveYear($sourceYear);
-                $service->activateYear($destYear);
+                $promotions = $service->executePromotions(
+                    $sourceYear,
+                    $destYear,
+                    $this->learnerDecisions,
+                    (bool) ($data['activate_target_year'] ?? true),
+                    (bool) ($data['archive_source_year'] ?? false),
+                );
 
                 return [
                     'destYear' => $destYear,
@@ -366,7 +465,7 @@ class PromotionWizard extends Page
             ->success()
             ->title('Kenaikan kelas berhasil diproses.')
             ->body(sprintf(
-                '%d warga belajar naik dari %s ke %s.',
+                '%d warga belajar diproses dari %s ke %s.',
                 $totalLearners,
                 $sourceYear->name,
                 $destYear->name,
@@ -375,8 +474,13 @@ class PromotionWizard extends Page
 
         $this->previewData = [];
         $this->summary = [];
+        $this->learnerDecisions = [];
+        $this->selectedLearnerIds = [];
+        $this->bulkOutcome = PromotionMapping::STATUS_PROMOTED;
         $this->form->fill([
             'mappings' => [],
+            'activate_target_year' => true,
+            'archive_source_year' => false,
         ]);
     }
 
@@ -418,6 +522,15 @@ class PromotionWizard extends Page
         }
 
         return AcademicYear::findOrFail($data['dest_academic_year_id']);
+    }
+
+    protected function isDestinationRequired(?int $sourceClassId): bool
+    {
+        $sourceClass = $sourceClassId ? Classes::find($sourceClassId) : null;
+
+        return $sourceClass
+            ? app(PromotionService::class)->requiresDestinationClass($sourceClass)
+            : true;
     }
 
     protected function notifyFailure(string $message): void

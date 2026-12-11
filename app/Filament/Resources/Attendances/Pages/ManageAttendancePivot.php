@@ -2,14 +2,14 @@
 
 namespace App\Filament\Resources\Attendances\Pages;
 
+use App\Filament\Concerns\ResolvesHomeroomClasses;
 use App\Filament\Resources\Attendances\AttendanceResource;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
-use App\Models\Classes;
-use App\Models\ClassLearner;
 use App\Models\HomeroomTeacher;
 use App\Models\Semester;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -26,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ManageAttendancePivot extends Page implements HasTable
 {
     use InteractsWithTable;
+    use ResolvesHomeroomClasses;
 
     protected static string $resource = AttendanceResource::class;
 
@@ -50,32 +51,23 @@ class ManageAttendancePivot extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('manage')
+            Action::make('manage')->color('primary')
                 ->label('Input Presensi')
                 ->icon('heroicon-o-pencil-square')
                 ->url(AttendanceResource::getUrl('manage')),
-            Action::make('export')
+            Action::make('export')->color('success')->outlined()
                 ->label('Ekspor Presensi')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->action('exportPivot')
-                ->color('success'),
+                ->action('exportPivot'),
         ];
     }
 
     public function exportPivot(): StreamedResponse
     {
         $user = Filament::auth()->user();
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
-
-        if (empty($classIds) && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user?->hasRole('admin')) {
             abort(403);
         }
 
@@ -97,8 +89,13 @@ class ManageAttendancePivot extends Page implements HasTable
             ->when($this->semester_id, fn ($q, $v) => $q->where('a.semester_id', $v))
             ->where('ay.is_archived', false)
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('a.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'a.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'a.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->orderBy('l.name')
             ->get();
@@ -113,12 +110,10 @@ class ManageAttendancePivot extends Page implements HasTable
 
     public function mount(): void
     {
-        $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
-        $this->academic_year_id = $activeYear?->id;
-        $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
-            : null;
-        $this->semester_id = $activeSemester?->id;
+        $activeYear = ReferenceDataCache::activeAcademicYear();
+        $this->academic_year_id = $activeYear['id'] ?? null;
+        $activeSemester = $activeYear ? ReferenceDataCache::activeSemesterForYear($activeYear['id']) : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
 
         $user = Filament::auth()->user();
         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
@@ -136,10 +131,10 @@ class ManageAttendancePivot extends Page implements HasTable
         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
         $components = [];
 
-        if ($homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
-            $classOptions = $homeroomClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')
-                : Classes::pluck('name', 'id');
+        if ($user->hasRole('admin') || $homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
+            $classOptions = $user->hasRole('admin')
+                ? ReferenceDataCache::classOptions()
+                : ReferenceDataCache::classOptions(classIds: $homeroomClassIds->all());
 
             $components[] = Select::make('class_id')
                 ->label('Kelas')
@@ -151,23 +146,20 @@ class ManageAttendancePivot extends Page implements HasTable
 
         $components[] = Select::make('academic_year_id')
             ->label('Tahun Ajaran')
-            ->options(fn () => AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
             ->placeholder('Semua Tahun Ajaran')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedAcademicYearId());
 
         $components[] = Select::make('semester_id')
             ->label('Semester')
-            ->options(fn () => $this->academic_year_id
-                ? Semester::where('academic_year_id', $this->academic_year_id)->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
-                : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
-            )
+            ->options(fn (): array => ReferenceDataCache::semesterOptions($this->academic_year_id))
             ->placeholder('Semua Semester')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedSemesterId());
 
         return $schema
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->components($components);
     }
 
@@ -192,27 +184,32 @@ class ManageAttendancePivot extends Page implements HasTable
                     ->label('Sakit')
                     ->numeric()
                     ->sortable()
+                    ->extraCellAttributes(['class' => 'tabular-nums'])
                     ->alignCenter(),
                 TextColumn::make('permission')
                     ->label('Izin')
                     ->numeric()
                     ->sortable()
+                    ->extraCellAttributes(['class' => 'tabular-nums'])
                     ->alignCenter(),
                 TextColumn::make('absent')
                     ->label('Tanpa Keterangan')
                     ->numeric()
                     ->sortable()
+                    ->extraCellAttributes(['class' => 'tabular-nums'])
                     ->alignCenter(),
                 TextColumn::make('total')
                     ->label('Total')
                     ->numeric()
                     ->sortable()
+                    ->extraCellAttributes(['class' => 'tabular-nums'])
                     ->alignCenter()
                     ->state(function (mixed $record): string {
                         return (int) ($record?->sick ?? 0) + (int) ($record?->permission ?? 0) + (int) ($record?->absent ?? 0);
                     }),
             ])
-            ->paginated(false)
+            ->paginated([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
             ->defaultKeySort(false)
             ->defaultSort('learner_name');
     }
@@ -220,15 +217,7 @@ class ManageAttendancePivot extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         $user = Filament::auth()->user();
-
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
         $query = Attendance::query()
             ->select([
@@ -251,8 +240,13 @@ class ManageAttendancePivot extends Page implements HasTable
         }
 
         return $query->when(! empty($classIds), function ($q) use ($classIds) {
-            $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-            $q->whereIn('a.learner_id', $learnerIds);
+            $q->whereExists(function ($subQuery) use ($classIds) {
+                $subQuery->selectRaw('1')
+                    ->from('class_learners as cl_filter')
+                    ->whereColumn('cl_filter.learner_id', 'a.learner_id')
+                    ->whereColumn('cl_filter.academic_year_id', 'a.academic_year_id')
+                    ->whereIn('cl_filter.class_id', $classIds);
+            });
         });
     }
 
@@ -267,7 +261,10 @@ class ManageAttendancePivot extends Page implements HasTable
 
     public function updatedAcademicYearId(): void
     {
-        $this->semester_id = null;
+        $activeSemester = filled($this->academic_year_id)
+            ? ReferenceDataCache::activeSemesterForYear((int) $this->academic_year_id)
+            : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
         $this->resetTable();
     }
 

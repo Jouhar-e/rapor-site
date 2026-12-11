@@ -4,11 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Models\AcademicYear;
 use App\Models\Classes;
-use App\Models\ClassLearner;
 use App\Models\Extracurricular;
 use App\Models\Learner;
 use App\Models\Semester;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -60,14 +60,14 @@ class ReportExtracurriculars extends Page implements HasTable
 
     public function mount(): void
     {
-        $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
+        $activeYear = ReferenceDataCache::activeAcademicYear();
         $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
+            ? ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])
             : null;
 
         $this->filterForm->fill([
-            'academic_year_id' => $activeYear?->id,
-            'semester_id' => $activeSemester?->id,
+            'academic_year_id' => $activeYear['id'] ?? null,
+            'semester_id' => $activeSemester['id'] ?? null,
         ]);
     }
 
@@ -77,7 +77,9 @@ class ReportExtracurriculars extends Page implements HasTable
             ->components([
                 Select::make('class_id')
                     ->label('Kelas')
-                    ->options(Classes::pluck('name', 'id'))
+                    ->options(fn (): array => ReferenceDataCache::classOptions(includeArchived: true))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Kelas')
                     ->live()
                     ->afterStateUpdated(function (callable $set) {
@@ -87,27 +89,31 @@ class ReportExtracurriculars extends Page implements HasTable
                     }),
                 Select::make('academic_year_id')
                     ->label('Tahun Ajaran')
-                    ->options(fn () => AcademicYear::where('is_archived', false)->pluck('name', 'id'))
+                    ->options(fn (): array => ReferenceDataCache::academicYearOptions(activeOnly: false))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Tahun Ajaran')
                     ->live()
-                    ->afterStateUpdated(function (callable $set) {
-                        $set('semester_id', null);
+                    ->afterStateUpdated(function ($state, callable $set): void {
+                        $activeSemester = filled($state)
+                            ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                            : null;
+                        $set('semester_id', $activeSemester['id'] ?? null);
                         $this->resetTable();
                     }),
                 Select::make('semester_id')
                     ->label('Semester')
                     ->options(fn (callable $get) => $get('academic_year_id')
-                        ? Semester::where('academic_year_id', $get('academic_year_id'))
-                            ->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                            ->pluck('name', 'id')
-                        : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                            ->pluck('name', 'id')
+                        ? ReferenceDataCache::semesterOptions((int) $get('academic_year_id'), activeOnly: false)
+                        : ReferenceDataCache::semesterOptions(activeOnly: false)
                     )
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Semester')
                     ->live()
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->statePath('filters');
     }
 
@@ -144,6 +150,7 @@ class ReportExtracurriculars extends Page implements HasTable
             $columns[] = TextColumn::make("extracurricular_{$id}")
                 ->label($extracurricular->name)
                 ->alignCenter()
+                ->sortable()
                 ->state(function (mixed $record) use ($id): string {
                     return $record?->{"extracurricular_{$id}"} ?? '-';
                 });
@@ -157,17 +164,20 @@ class ReportExtracurriculars extends Page implements HasTable
             ->defaultKeySort(false)
             ->defaultSort('learner_name')
             ->headerActions([
-                Action::make('exportExcel')
+                Action::make('exportExcel')->color('success')->outlined()
                     ->label('Ekspor Excel')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('success')
                     ->action(fn () => $this->exportExcel()),
-            ]);
+            ])
+            ->emptyStateHeading('Tidak ada data laporan')
+            ->emptyStateDescription('Periksa kembali pilihan kelas, tahun ajaran, atau semester.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass');
     }
 
     protected function getTableQuery(): Builder
     {
-        $classIds = $this->filters['class_id'] ? [$this->filters['class_id']] : Classes::pluck('id')->toArray();
+        $classId = $this->filters['class_id'] ?? null;
+        $classIds = $classId ? [$classId] : Classes::pluck('id')->toArray();
 
         $extracurricularIds = Extracurricular::orderBy('name')->pluck('id');
         $subjectCasts = $extracurricularIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extracurricular_{$id}")->implode(', ');
@@ -196,10 +206,14 @@ class ReportExtracurriculars extends Page implements HasTable
             ->leftJoin('classes as c', 'c.id', '=', 'cl.class_id')
             ->when($this->filters['academic_year_id'] ?? null, fn ($q, $v) => $q->where('le.academic_year_id', $v))
             ->when($this->filters['semester_id'] ?? null, fn ($q, $v) => $q->where('le.semester_id', $v))
-            ->where('ay.is_archived', false)
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('le.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'le.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'le.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->groupBy('l.id', 'l.nis', 'l.name', 'c.id', 'c.name', 'ay.id', 'ay.name', 's.id', 's.name');
 
@@ -219,7 +233,8 @@ class ReportExtracurriculars extends Page implements HasTable
 
     public function exportExcel(): StreamedResponse
     {
-        $classIds = $this->filters['class_id'] ? [$this->filters['class_id']] : Classes::pluck('id')->toArray();
+        $classId = $this->filters['class_id'] ?? null;
+        $classIds = $classId ? [$classId] : Classes::pluck('id')->toArray();
         $extracurricularIds = Extracurricular::orderBy('name')->pluck('id');
         $subjectCasts = $extracurricularIds->map(fn ($id) => "MAX(CASE WHEN le.extracurricular_id = {$id} THEN le.predicate END) as extracurricular_{$id}")->implode(', ');
 
@@ -247,10 +262,14 @@ class ReportExtracurriculars extends Page implements HasTable
             ->leftJoin('classes as c', 'c.id', '=', 'cl.class_id')
             ->when($this->filters['academic_year_id'] ?? null, fn ($q, $v) => $q->where('le.academic_year_id', $v))
             ->when($this->filters['semester_id'] ?? null, fn ($q, $v) => $q->where('le.semester_id', $v))
-            ->where('ay.is_archived', false)
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('le.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'le.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'le.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->groupBy('l.id', 'l.nis', 'l.name', 'c.id', 'c.name', 'ay.id', 'ay.name', 's.id', 's.name')
             ->orderBy('l.name')

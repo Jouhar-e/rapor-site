@@ -14,7 +14,7 @@
         </div>
     </x-filament::section>
 
-    <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2" x-data="sortableLists()" x-init="initSortable">
+    <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2" x-data="sortableLists()">
         <x-filament::section class="h-full" icon="heroicon-o-check-circle" heading="Terdaftar di Kelas">
             <x-slot name="afterHeader">
                 <x-filament::badge color="success" size="sm">{{ $this->getClassCount() }} / {{ $classCapacity }}</x-filament::badge>
@@ -115,7 +115,7 @@
                 <x-filament::badge color="gray" size="sm">{{ $unregisteredLearners->count() }}</x-filament::badge>
             </x-slot>
 
-            <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="filterProgram">
                         <option value="">Semua Program</option>
@@ -129,6 +129,14 @@
                         <option value="">Semua Gender</option>
                         <option value="L">Laki-laki</option>
                         <option value="P">Perempuan</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="filterPreviousClass">
+                        <option value="">Semua Kelas Sebelumnya</option>
+                        @foreach ($this->previousClassOptions as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </div>
@@ -213,7 +221,7 @@
     </div>
 
     @pushOnce('scripts')
-        <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+        <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
         <script>
             function sortableLists() {
                 return {
@@ -221,7 +229,23 @@
                     availableSortable: null,
                     isLoading: false,
 
+                    init() {
+                        if (typeof Sortable !== 'undefined') {
+                            this.initSortable();
+                        } else {
+                            window.addEventListener('DOMContentLoaded', () => this.initSortable(), { once: true });
+                        }
+                    },
+
+                    destroy() {
+                        this.destroySortable();
+                    },
+
                     initSortable() {
+                        if (typeof Sortable === 'undefined') {
+                            return;
+                        }
+
                         this.destroySortable();
 
                         const self = this;
@@ -286,19 +310,6 @@
                     },
                 };
             }
-
-            document.addEventListener('livewire:init', () => {
-                Livewire.hook('morphed', () => {
-                    setTimeout(() => {
-                        document.querySelectorAll('[x-data="sortableLists()"]').forEach((el) => {
-                            if (typeof el.__x !== 'undefined') {
-                                el.__x.$data.destroySortable();
-                                el.__x.$data.initSortable();
-                            }
-                        });
-                    }, 0);
-                });
-            });
         </script>
     @endpushOnce
 </x-filament-panels::page>

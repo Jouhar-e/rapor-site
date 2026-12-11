@@ -26,9 +26,9 @@ class RestoreBackup extends Page implements HasTable
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $title = 'Restore Backup';
+    protected static ?string $title = 'Pulihkan Cadangan';
 
-    protected ?string $heading = 'Restore Backup';
+    protected ?string $heading = 'Pulihkan Cadangan';
 
     protected string $view = 'filament.pages.restore-backup';
 
@@ -92,7 +92,7 @@ class RestoreBackup extends Page implements HasTable
             if (! $fileState) {
                 Notification::make()
                     ->danger()
-                    ->title('Restore gagal')
+                    ->title('Pemulihan gagal')
                     ->body('File tidak ditemukan.')
                     ->send();
 
@@ -114,8 +114,8 @@ class RestoreBackup extends Page implements HasTable
 
             Notification::make()
                 ->success()
-                ->title('Restore berhasil')
-                ->body("Data berhasil direstore dari {$filename}")
+                ->title('Pemulihan berhasil')
+                ->body("Data berhasil dipulihkan dari {$filename}")
                 ->send();
         } catch (\Exception $e) {
             $this->restoreResult = [
@@ -125,7 +125,7 @@ class RestoreBackup extends Page implements HasTable
 
             Notification::make()
                 ->danger()
-                ->title('Restore gagal')
+                ->title('Pemulihan gagal')
                 ->body($e->getMessage())
                 ->send();
         }
@@ -161,18 +161,19 @@ class RestoreBackup extends Page implements HasTable
                     ->sortable(),
             ])
             ->recordActions([
-                Action::make('restoreFromHistory')
-                    ->label('Restore')
+                Action::make('restoreFromHistory')->outlined()
+                    ->label('Pulihkan')
                     ->icon('heroicon-o-arrow-up-tray')
-                    ->color('warning')
+                    ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Restore Database')
-                    ->modalDescription('Semua data saat ini akan diganti dengan data dari backup. Tindakan ini tidak dapat dibatalkan.')
-                    ->modalSubmitActionLabel('Ya, Restore')
+                    ->modalHeading('Pulihkan Database')
+                    ->modalDescription('Semua data saat ini akan diganti dengan data dari cadangan. Tindakan ini tidak dapat dibatalkan.')
+                    ->modalSubmitActionLabel('Ya, Pulihkan Data')
                     ->action(function (BackupHistory $record) {
-                        $filePath = Storage::disk('local')->path("backups/{$record->filename}");
+                        $safeFilename = basename((string) $record->filename);
+                        $filePath = Storage::disk('local')->path("backups/{$safeFilename}");
 
-                        if (! file_exists($filePath)) {
+                        if ($safeFilename === '' || ! file_exists($filePath)) {
                             Notification::make()
                                 ->warning()
                                 ->title('File backup tidak ditemukan')
@@ -183,19 +184,19 @@ class RestoreBackup extends Page implements HasTable
 
                         try {
                             app(BackupService::class)->restore($filePath);
-                            app(AuditService::class)->logBackup('restore', $record->filename);
+                            app(AuditService::class)->logBackup('restore', $safeFilename);
 
                             Notification::make()
                                 ->success()
-                                ->title('Restore berhasil')
-                                ->body("Data berhasil direstore dari {$record->filename}")
+                                ->title('Pemulihan berhasil')
+                                ->body("Data berhasil dipulihkan dari {$safeFilename}")
                                 ->send();
 
                             $this->resetRestore();
                         } catch (\Exception $e) {
                             Notification::make()
                                 ->danger()
-                                ->title('Restore gagal')
+                                ->title('Pemulihan gagal')
                                 ->body($e->getMessage())
                                 ->send();
                         }
@@ -206,16 +207,16 @@ class RestoreBackup extends Page implements HasTable
     public function getBreadcrumbs(): array
     {
         return [
-            BackupHistoryResource::getUrl('index') => 'Riwayat Backup',
-            'Restore Backup',
+            BackupHistoryResource::getUrl('index') => 'Riwayat Cadangan',
+            'Pulihkan Cadangan',
         ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
-                ->label('Kembali ke Riwayat Backup')
+            Action::make('back')->outlined()
+                ->label('Kembali ke Riwayat Cadangan')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => BackupHistoryResource::getUrl('index'))
                 ->color('gray'),

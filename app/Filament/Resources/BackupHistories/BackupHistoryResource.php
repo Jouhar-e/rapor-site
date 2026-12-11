@@ -110,11 +110,13 @@ class BackupHistoryResource extends Resource
                 //
             ])
             ->recordActions([
-                Action::make('download')
+                Action::make('download')->color('gray')->outlined()
                     ->label('Download')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->action(function (BackupHistory $record) {
-                        if (! Storage::disk('local')->exists("backups/{$record->filename}")) {
+                        $safeFilename = basename((string) $record->filename);
+
+                        if ($safeFilename === '' || ! Storage::disk('local')->exists("backups/{$safeFilename}")) {
                             Notification::make()
                                 ->warning()
                                 ->title('File tidak ditemukan')
@@ -123,21 +125,22 @@ class BackupHistoryResource extends Resource
                             return;
                         }
 
-                        return Storage::disk('local')->download("backups/{$record->filename}");
+                        return Storage::disk('local')->download("backups/{$safeFilename}");
                     }),
-                Action::make('restore')
-                    ->label('Restore')
+                Action::make('restore')->outlined()
+                    ->label('Pulihkan')
                     ->icon('heroicon-o-arrow-up-tray')
-                    ->color('warning')
+                    ->color('success')
                     ->visible(fn (BackupHistory $record): bool => $record->status === 'completed' && $record->type === 'database')
                     ->requiresConfirmation()
-                    ->modalHeading('Restore Database')
-                    ->modalDescription('Semua data saat ini akan diganti dengan data dari backup. Tindakan ini tidak dapat dibatalkan.')
-                    ->modalSubmitActionLabel('Ya, Restore')
+                    ->modalHeading('Pulihkan Database')
+                    ->modalDescription('Semua data saat ini akan diganti dengan data dari cadangan. Tindakan ini tidak dapat dibatalkan.')
+                    ->modalSubmitActionLabel('Ya, Pulihkan Data')
                     ->action(function (BackupHistory $record) {
-                        $filePath = Storage::disk('local')->path("backups/{$record->filename}");
+                        $safeFilename = basename((string) $record->filename);
+                        $filePath = Storage::disk('local')->path("backups/{$safeFilename}");
 
-                        if (! file_exists($filePath)) {
+                        if ($safeFilename === '' || ! file_exists($filePath)) {
                             Notification::make()
                                 ->warning()
                                 ->title('File backup tidak ditemukan')
@@ -148,22 +151,22 @@ class BackupHistoryResource extends Resource
 
                         try {
                             app(BackupService::class)->restore($filePath);
-                            app(AuditService::class)->logBackup('restore', $record->filename);
+                            app(AuditService::class)->logBackup('restore', $safeFilename);
 
                             Notification::make()
                                 ->success()
-                                ->title('Restore berhasil')
-                                ->body("Data berhasil direstore dari {$record->filename}")
+                                ->title('Pemulihan berhasil')
+                                ->body("Data berhasil dipulihkan dari {$safeFilename}")
                                 ->send();
                         } catch (\Exception $e) {
                             Notification::make()
                                 ->danger()
-                                ->title('Restore gagal')
+                                ->title('Pemulihan gagal')
                                 ->body($e->getMessage())
                                 ->send();
                         }
                     }),
-                DeleteAction::make(),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash'),
             ])
             ->emptyStateHeading('Belum ada backup')
             ->emptyStateDescription('Belum ada riwayat backup sistem.')
@@ -171,8 +174,8 @@ class BackupHistoryResource extends Resource
             ->toolbarActions([
                 Action::make('backupNow')
                     ->label('Backup Sekarang')
-                    ->icon('heroicon-o-play')
-                    ->color('success')
+                    ->icon('heroicon-m-plus')
+                    ->color('primary')
                     ->action(function () {
                         try {
                             $filename = app(BackupService::class)->backupDatabase();
@@ -191,13 +194,13 @@ class BackupHistoryResource extends Resource
                                 ->send();
                         }
                     }),
-                Action::make('restoreBackup')
-                    ->label('Restore Backup')
+                Action::make('restoreBackup')->outlined()
+                    ->label('Pulihkan Cadangan')
                     ->icon('heroicon-o-arrow-up-tray')
-                    ->color('warning')
+                    ->color('success')
                     ->url(fn (): string => RestoreBackup::getUrl()),
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash'),
                 ]),
             ]);
     }

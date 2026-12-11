@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
 use App\Filament\Resources\Learners\LearnerResource;
 use App\Models\ImportHistory;
 use App\Models\Program;
@@ -19,20 +20,20 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportLearner extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $title = 'Import Peserta Didik';
+    protected static ?string $title = 'Impor Peserta Didik';
 
-    protected ?string $heading = 'Import Peserta Didik';
+    protected ?string $heading = 'Impor Peserta Didik';
 
     protected string $view = 'filament.pages.import-learner';
 
@@ -75,7 +76,7 @@ class ImportLearner extends Page implements HasTable
                         ImportService::MODE_UPDATE => 'Perbarui data lama dengan data dari file',
                     ])
                     ->default(ImportService::MODE_SKIP)
-                    ->helperText('Pencocokan: NISN → NIS → nama + tanggal lahir + nama ibu.'),
+                    ->helperText('Pencocokan: NISN → NIS → nama + tanggal lahir. Nama ibu dipakai hanya jika nama dan tanggal lahir cocok dengan lebih dari satu siswa. Sel yang kosong atau berisi "-" tidak menimpa data lama saat mode perbarui.'),
             ])
             ->statePath('data');
     }
@@ -90,9 +91,11 @@ class ImportLearner extends Page implements HasTable
             return;
         }
 
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -106,10 +109,10 @@ class ImportLearner extends Page implements HasTable
         $required = ['name', 'gender', 'birth_place', 'address', 'status', 'religion', 'child_order', 'phone', 'admission_date', 'admission_class', 'admission_status', 'father_name', 'father_job', 'mother_job', 'guardian_name', 'guardian_job', 'report_number'];
 
         $hasIdentity = ! empty(array_intersect(['nis', 'nisn'], $headers))
-            || empty(array_diff(['name', 'birth_date', 'mother_name'], $headers));
+            || empty(array_diff(['name', 'birth_date'], $headers));
 
         if (! $hasIdentity) {
-            $this->addError('data.file', 'Header harus memuat nis atau nisn, atau kombinasi name + birth_date + mother_name.');
+            $this->addError('data.file', 'Header harus memuat nis atau nisn, atau kombinasi name + birth_date.');
 
             return;
         }
@@ -152,6 +155,8 @@ class ImportLearner extends Page implements HasTable
         $hasProgramId = in_array('program_id', $headers);
 
         if (empty($records)) {
+            $this->notifyImportSessionExpired();
+
             return;
         }
 
@@ -161,7 +166,7 @@ class ImportLearner extends Page implements HasTable
             if (! $defaultProgram) {
                 Notification::make()
                     ->danger()
-                    ->title('Import gagal')
+                    ->title('Impor gagal')
                     ->body('Tidak ada program aktif. Tambahkan data program terlebih dahulu.')
                     ->send();
 
@@ -285,10 +290,10 @@ class ImportLearner extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -303,19 +308,19 @@ class ImportLearner extends Page implements HasTable
     {
         return [
             LearnerResource::getUrl('index') => 'Peserta Didik',
-            'Import Peserta Didik',
+            'Impor Peserta Didik',
         ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->action('downloadTemplate')
                 ->color('success'),
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali ke Data Peserta Didik')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => LearnerResource::getUrl('index'))

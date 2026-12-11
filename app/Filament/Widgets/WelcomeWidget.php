@@ -2,9 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\AcademicYear;
 use App\Models\SchoolProfile;
-use App\Models\Semester;
+use App\Support\ReferenceDataCache;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Storage;
@@ -30,9 +29,9 @@ class WelcomeWidget extends Widget
         $timezone = 'Asia/Jakarta';
         $now = now($timezone)->locale('id');
 
-        $activeYear = AcademicYear::where('is_active', true)->first();
+        $activeYear = ReferenceDataCache::activeAcademicYear();
         $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
+            ? ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])
             : null;
 
         $user = Filament::auth()->user();
@@ -83,8 +82,9 @@ class WelcomeWidget extends Widget
             'time' => $now->format('H.i'),
             'timezone' => 'WIB',
             'timezoneIdentifier' => $timezone,
-            'academicYear' => $activeYear?->name,
-            'semester' => $activeSemester?->name,
+            'timestamp' => $now->timestamp * 1000,
+            'academicYear' => $activeYear['name'] ?? null,
+            'semester' => $activeSemester['name'] ?? null,
         ];
     }
 

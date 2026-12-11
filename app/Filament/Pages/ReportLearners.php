@@ -2,11 +2,11 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\Learner;
 use App\Models\Program;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -56,7 +56,11 @@ class ReportLearners extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $activeYear = ReferenceDataCache::activeAcademicYear();
+
+        $this->form->fill([
+            'academic_year_id' => $activeYear['id'] ?? null,
+        ]);
     }
 
     public function updated($propertyName): void
@@ -73,6 +77,8 @@ class ReportLearners extends Page implements HasTable
                 Select::make('program_id')
                     ->label('Program')
                     ->options(Program::pluck('name', 'id'))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Program')
                     ->reactive()
                     ->afterStateUpdated(function (callable $set) {
@@ -87,12 +93,16 @@ class ReportLearners extends Page implements HasTable
                         'keluar' => 'Keluar',
                         'pindah' => 'Pindah',
                     ])
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Status')
                     ->reactive()
                     ->afterStateUpdated(fn () => $this->resetTable()),
                 Select::make('academic_year_id')
                     ->label('Tahun Ajaran')
-                    ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+                    ->options(fn (): array => ReferenceDataCache::academicYearOptions(activeOnly: false))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua')
                     ->reactive()
                     ->afterStateUpdated(function (callable $set) {
@@ -101,10 +111,15 @@ class ReportLearners extends Page implements HasTable
                 Select::make('class_id')
                     ->label('Kelas')
                     ->reactive()
-                    ->options(fn (callable $get) => Classes::when(
-                        $get('program_id'),
-                        fn (Builder $q, $v) => $q->where('program_id', $v)
-                    )->pluck('name', 'id'))
+                    ->options(fn (callable $get): array => ReferenceDataCache::classOptions(
+                        classIds: Classes::query()
+                            ->when($get('program_id'), fn (Builder $query, $programId) => $query->where('program_id', $programId))
+                            ->pluck('id')
+                            ->all(),
+                        includeArchived: true,
+                    ))
+                    ->searchable()
+                    ->preload()
                     ->placeholder('Semua Kelas')
                     ->afterStateUpdated(fn () => $this->resetTable()),
             ])
@@ -127,29 +142,33 @@ class ReportLearners extends Page implements HasTable
                     ))
             )
             ->columns([
-                TextColumn::make('nis')->label('NIS')->searchable(),
-                TextColumn::make('nisn')->label('NISN')->searchable(),
-                TextColumn::make('name')->label('Nama')->searchable(),
-                TextColumn::make('program.name')->label('Program'),
-                TextColumn::make('gender')->label('Jenis Kelamin')->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
+                TextColumn::make('nis')->label('NIS')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('nisn')->label('NISN')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('name')->label('Nama')->searchable()->sortable(),
+                TextColumn::make('program.name')->label('Program')->sortable(),
+                TextColumn::make('gender')->label('Jenis Kelamin')->sortable()->formatStateUsing(fn ($state) => $state === 'L' ? 'Laki-laki' : 'Perempuan'),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
                     ->color(fn ($state) => match ($state) {
-                        'active' => 'success',
-                        'alumni' => 'info',
-                        'dropped' => 'danger',
+                        'aktif' => 'success',
+                        'lulus' => 'warning',
+                        'keluar' => 'danger',
+                        'pindah' => 'info',
                         default => 'gray',
                     })
+                    ->sortable()
                     ->formatStateUsing(fn ($state) => ucfirst($state)),
             ])
             ->headerActions([
-                Action::make('exportCsv')
+                Action::make('exportCsv')->color('success')->outlined()
                     ->label('Ekspor Excel')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('success')
                     ->action(fn () => $this->exportCsv()),
-            ]);
+            ])
+            ->emptyStateHeading('Tidak ada data laporan')
+            ->emptyStateDescription('Periksa kembali filter program, status, tahun ajaran, atau kelas.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass');
     }
 
     public function exportCsv(): StreamedResponse

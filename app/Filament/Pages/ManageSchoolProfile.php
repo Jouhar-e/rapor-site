@@ -122,14 +122,20 @@ class ManageSchoolProfile extends Page
                         FileUpload::make('logo')
                             ->label('Logo Sekolah')
                             ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->maxSize(1024)
                             ->directory('school-profiles'),
                         FileUpload::make('headmaster_signature')
                             ->label('Tanda Tangan Kepala Sekolah')
                             ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->maxSize(1024)
                             ->directory('school-profiles'),
                         FileUpload::make('school_stamp')
                             ->label('Stempel Sekolah')
                             ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->maxSize(1024)
                             ->directory('school-profiles'),
                     ])->columns(3),
                 Section::make('Informasi Tambahan')
@@ -144,6 +150,8 @@ class ManageSchoolProfile extends Page
 
     public function save(): void
     {
+        abort_unless(auth()->user()?->can('school-profile.edit'), 403);
+
         $data = $this->form->getState();
 
         $profile = SchoolProfile::first();

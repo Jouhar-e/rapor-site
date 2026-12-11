@@ -80,9 +80,9 @@ class ManageClassHomeroomTeachers extends Page implements HasTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->recordActions([
-                Action::make('editHomeroomTeacher')
+                Action::make('editHomeroomTeacher')->color('gray')->outlined()->iconButton()
                     ->label('Ubah')
-                    ->icon('heroicon-o-pencil')
+                    ->icon('heroicon-o-pencil-square')
                     ->form($this->teacherForm())
                     ->fillForm(fn (HomeroomTeacher $record): array => $record->only(['user_id', 'academic_year_id']))
                     ->action(function (HomeroomTeacher $record, array $data): void {
@@ -96,7 +96,7 @@ class ManageClassHomeroomTeachers extends Page implements HasTable
                             ->send();
                     })
                     ->modalWidth('lg'),
-                Action::make('removeHomeroomTeacher')
+                Action::make('removeHomeroomTeacher')->outlined()->iconButton()
                     ->label('Hapus')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
@@ -120,9 +120,9 @@ class ManageClassHomeroomTeachers extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('addHomeroomTeacher')
+            Action::make('addHomeroomTeacher')->color('primary')
                 ->label('Tambah Wali Kelas')
-                ->icon('heroicon-o-plus')
+                ->icon('heroicon-m-plus')
                 ->form($this->teacherForm())
                 ->action(function (array $data): void {
                     HomeroomTeacher::create($data + ['class_id' => $this->class->id]);
@@ -135,7 +135,7 @@ class ManageClassHomeroomTeachers extends Page implements HasTable
                         ->send();
                 })
                 ->modalWidth('lg'),
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => ClassesResource::getUrl('index'))

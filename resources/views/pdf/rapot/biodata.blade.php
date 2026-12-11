@@ -51,10 +51,15 @@
     }
 
     .photo-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
         width: 30mm;
         height: 40mm;
         margin-left: 28mm;
         border: 1px solid #000;
+        box-sizing: border-box;
+        text-align: center;
     }
 
     .sign {
@@ -62,10 +67,22 @@
         font-size: 10pt;
     }
 
+    .sign .signature-space {
+        height: 22mm;
+    }
+
     .sign .name {
-        margin-top: 28mm;
-        font-weight: bold;
-        text-decoration: underline;
+        display: block;
+        white-space: nowrap;
+        font-size: 10pt;
+    }
+
+    .sign .name--long {
+        font-size: 9.5pt;
+    }
+
+    .sign .name--xlong {
+        font-size: 8.5pt;
     }
 
     .sign .nip {
@@ -160,7 +177,7 @@
             <td></td>
             <td class="indent">di Kelas</td>
             <td>:</td>
-            <td>{{ $learner->admission_grade ?: '-' }}</td>
+            <td>{{ $learner->admission_class ?: '-' }}</td>
         </tr>
 
         <tr>
@@ -174,7 +191,7 @@
             <td></td>
             <td class="indent">sebagai</td>
             <td>:</td>
-            <td>{{ $learner->admission_type ?: '-' }}</td>
+            <td>{{ $learner->admission_status ?: '-' }}</td>
         </tr>
 
         <tr>
@@ -240,26 +257,37 @@
         <tr>
 
             <td width="30%">
-                <div class="photo-box"></div>
+                <div class="photo-box">Pas Foto 3 x 4</div>
             </td>
 
             <td class="sign">
 
                 {{ $school->city }}, {{ \Carbon\Carbon::parse($printDate)->translatedFormat('d F Y') }}
 
-                <br><br>
+                <br>
+                Kepala {{ $school->name }}
 
-                Kepala Sekolah,
+                @php
+                    $headmasterName = trim((string) ($school->headmaster_name ?? ''));
+                    $headmasterNameLength = mb_strlen($headmasterName);
+                    $headmasterNameClass = match (true) {
+                        $headmasterNameLength > 36 => 'name name--xlong',
+                        $headmasterNameLength > 28 => 'name name--long',
+                        default => 'name',
+                    };
+                @endphp
 
-                <div class="name">
+                <div class="signature-space"></div>
 
-                    {{ strtoupper($school->headmaster_name) }}
+                <div class="{{ $headmasterNameClass }}">
+
+                    <strong><u>{{ $headmasterName }}</u></strong>
 
                 </div>
 
                 <div class="nip">
 
-                    NIP. {{ $school->headmaster_nip ?: '-' }}
+                    NIP : {{ $school->headmaster_nip ?: '-' }}
 
                 </div>
 

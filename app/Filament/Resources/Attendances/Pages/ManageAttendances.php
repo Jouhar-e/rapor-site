@@ -14,17 +14,17 @@ class ManageAttendances extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'),
+            Action::make('import')->outlined()
+                ->label('Impor Presensi')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->url(fn (): string => route('filament.admin.pages.import-attendance'))
+                ->color('success'),
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => AttendanceResource::getUrl('index'))
                 ->color('gray'),
-            Action::make('import')
-                ->label('Import Presensi')
-                ->icon('heroicon-o-arrow-up-tray')
-                ->url(fn (): string => route('filament.admin.pages.import-attendance'))
-                ->color('primary'),
-            CreateAction::make(),
         ];
     }
 }

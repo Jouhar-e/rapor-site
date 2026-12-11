@@ -33,7 +33,7 @@ class LearnerProfile extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => LearnerResource::getUrl('index'))

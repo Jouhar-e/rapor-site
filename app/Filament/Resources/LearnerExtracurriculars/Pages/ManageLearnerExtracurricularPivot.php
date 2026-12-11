@@ -2,15 +2,15 @@
 
 namespace App\Filament\Resources\LearnerExtracurriculars\Pages;
 
+use App\Filament\Concerns\ResolvesHomeroomClasses;
 use App\Filament\Resources\LearnerExtracurriculars\LearnerExtracurricularResource;
 use App\Models\AcademicYear;
-use App\Models\Classes;
-use App\Models\ClassLearner;
 use App\Models\Extracurricular;
 use App\Models\HomeroomTeacher;
 use App\Models\LearnerExtracurricular;
 use App\Models\Semester;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -28,6 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ManageLearnerExtracurricularPivot extends Page implements HasTable
 {
     use InteractsWithTable;
+    use ResolvesHomeroomClasses;
 
     protected static string $resource = LearnerExtracurricularResource::class;
 
@@ -54,32 +55,23 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('manage')
+            Action::make('manage')->color('primary')
                 ->label('Input Nilai Ekstrakurikuler')
                 ->icon('heroicon-o-pencil-square')
                 ->url(LearnerExtracurricularResource::getUrl('manage')),
-            Action::make('export')
+            Action::make('export')->color('success')->outlined()
                 ->label('Ekspor Nilai Ekstrakurikuler')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->action('exportExtracurricularPivot')
-                ->color('success'),
+                ->action('exportExtracurricularPivot'),
         ];
     }
 
     public function exportExtracurricularPivot(): StreamedResponse
     {
         $user = Filament::auth()->user();
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
-
-        if (empty($classIds) && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user?->hasRole('admin')) {
             abort(403);
         }
 
@@ -106,8 +98,13 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
             ->when($this->semester_id, fn ($q, $v) => $q->where('le.semester_id', $v))
             ->when($this->extracurricular_id, fn ($q, $v) => $q->where('le.extracurricular_id', $v))
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('le.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'le.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'le.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->groupBy('l.id', 'l.name', 'ay.id', 'ay.name', 's.id', 's.name')
             ->orderBy('l.name')
@@ -125,12 +122,10 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
 
     public function mount(): void
     {
-        $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
-        $this->academic_year_id = $activeYear?->id;
-        $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
-            : null;
-        $this->semester_id = $activeSemester?->id;
+        $activeYear = ReferenceDataCache::activeAcademicYear();
+        $this->academic_year_id = $activeYear['id'] ?? null;
+        $activeSemester = $activeYear ? ReferenceDataCache::activeSemesterForYear($activeYear['id']) : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
 
         $user = Filament::auth()->user();
         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
@@ -153,10 +148,10 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
 
         $components = [];
 
-        if ($homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
-            $classOptions = $homeroomClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')->toArray()
-                : Classes::pluck('name', 'id')->toArray();
+        if ($user->hasRole('admin') || $homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
+            $classOptions = $user->hasRole('admin')
+                ? ReferenceDataCache::classOptions()
+                : ReferenceDataCache::classOptions(classIds: $homeroomClassIds->all());
 
             $components[] = Select::make('class_id')
                 ->label('Kelas')
@@ -168,20 +163,14 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
 
         $components[] = Select::make('academic_year_id')
             ->label('Tahun Ajaran')
-            ->options(fn () => AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
             ->placeholder('Semua Tahun Ajaran')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedAcademicYearId());
 
         $components[] = Select::make('semester_id')
             ->label('Semester')
-            ->options(fn () => $this->academic_year_id
-                ? Semester::where('academic_year_id', $this->academic_year_id)
-                    ->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                    ->pluck('name', 'id')
-                : Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false))
-                    ->pluck('name', 'id')
-            )
+            ->options(fn (): array => ReferenceDataCache::semesterOptions($this->academic_year_id))
             ->placeholder('Semua Semester')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedSemesterId());
@@ -242,17 +231,9 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         $user = Filament::auth()->user();
+        $classIds = $this->resolveAccessibleClassIds($this->class_id);
 
-        $classIds = [];
-        if ($this->class_id) {
-            $classIds = [$this->class_id];
-        } elseif ($user->hasRole('admin')) {
-            $classIds = Classes::pluck('id')->toArray();
-        } else {
-            $classIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id')->toArray();
-        }
-
-        if (empty($classIds) && ! $user->hasRole('admin')) {
+        if (empty($classIds) && ! $user?->hasRole('admin')) {
             return LearnerExtracurricular::query()->whereRaw('0 = 1');
         }
 
@@ -278,8 +259,13 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
             ->when($this->semester_id, fn ($q, $v) => $q->where('le.semester_id', $v))
             ->when($this->extracurricular_id, fn ($q, $v) => $q->where('le.extracurricular_id', $v))
             ->when(! empty($classIds), function ($q) use ($classIds) {
-                $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-                $q->whereIn('le.learner_id', $learnerIds);
+                $q->whereExists(function ($subQuery) use ($classIds) {
+                    $subQuery->selectRaw('1')
+                        ->from('class_learners as cl_filter')
+                        ->whereColumn('cl_filter.learner_id', 'le.learner_id')
+                        ->whereColumn('cl_filter.academic_year_id', 'le.academic_year_id')
+                        ->whereIn('cl_filter.class_id', $classIds);
+                });
             })
             ->groupBy('l.id', 'l.name', 'ay.id', 'ay.name', 's.id', 's.name');
 
@@ -299,7 +285,10 @@ class ManageLearnerExtracurricularPivot extends Page implements HasTable
 
     public function updatedAcademicYearId(): void
     {
-        $this->semester_id = null;
+        $activeSemester = filled($this->academic_year_id)
+            ? ReferenceDataCache::activeSemesterForYear((int) $this->academic_year_id)
+            : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
         $this->resetTable();
     }
 

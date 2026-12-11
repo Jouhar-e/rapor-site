@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
 use App\Filament\Resources\Subjects\SubjectResource;
 use App\Models\Classes;
 use App\Models\ImportHistory;
@@ -12,6 +13,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -19,20 +21,20 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportSubject extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $title = 'Import Mata Pelajaran';
+    protected static ?string $title = 'Impor Mata Pelajaran';
 
-    protected ?string $heading = 'Import Mata Pelajaran';
+    protected ?string $heading = 'Impor Mata Pelajaran';
 
     protected string $view = 'filament.pages.import-subject';
 
@@ -100,9 +102,11 @@ class ImportSubject extends Page implements HasTable
 
         $this->selectedClassId = (int) $classId;
 
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -149,6 +153,13 @@ class ImportSubject extends Page implements HasTable
         $headers = session('import_subject_headers', []);
 
         if (empty($records) || ! $this->selectedClassId) {
+            Notification::make()
+                ->warning()
+                ->title('Sesi import berakhir')
+                ->body('Silakan unggah ulang dan pratinjau file Excel sebelum mengimpor.')
+                ->send();
+            $this->step = 1;
+
             return;
         }
 
@@ -156,6 +167,7 @@ class ImportSubject extends Page implements HasTable
         $className = Classes::find($classId)?->name ?? '';
 
         $usedCodes = Subject::pluck('code')->toArray();
+        $existingCodesByName = Subject::where('class_id', $classId)->pluck('code', 'name');
 
         $mapped = [];
         foreach ($records as $row) {
@@ -164,10 +176,10 @@ class ImportSubject extends Page implements HasTable
                 continue;
             }
 
-            $existing = Subject::where('class_id', $classId)->where('name', $name)->first();
+            $existingCode = $existingCodesByName->get($name);
 
-            if ($existing) {
-                $code = $existing->code;
+            if ($existingCode !== null) {
+                $code = $existingCode;
             } else {
                 $code = $this->generateSubjectCode($name, $classId, $className, $usedCodes);
                 $usedCodes[] = $code;
@@ -279,10 +291,10 @@ class ImportSubject extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -297,19 +309,19 @@ class ImportSubject extends Page implements HasTable
     {
         return [
             SubjectResource::getUrl('index') => 'Mata Pelajaran',
-            'Import Mata Pelajaran',
+            'Impor Mata Pelajaran',
         ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->action('downloadTemplate')
-                ->color('gray'),
-            Action::make('back')
+                ->color('success'),
+            Action::make('back')->outlined()
                 ->label('Kembali ke Data Mata Pelajaran')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => SubjectResource::getUrl('index'))

@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\ClassLearner;
 use App\Models\Grade;
 use App\Models\HomeroomNote;
+use App\Models\HomeroomTeacher;
 use App\Models\Learner;
 use App\Models\LearnerExtracurricular;
 use App\Models\Subject;
@@ -15,8 +17,11 @@ use App\Models\User;
 use App\Observers\AuditLogObserver;
 use App\Services\DTOs\ImportResult;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class ImportService
 {
@@ -31,7 +36,8 @@ class ImportService
     ) {}
 
     /**
-     * Cari siswa dengan prioritas NISN → NIS → nama + tanggal lahir + nama ibu.
+     * Cari siswa dengan prioritas NISN, lalu NIS, lalu nama + tanggal lahir.
+     * Nama ibu hanya memecah hasil jika nama dan tanggal lahir cocok dengan lebih dari satu siswa.
      *
      * @param  array<string, mixed>  $row
      * @return array{learner: ?Learner, error: ?string, method: ?string}
@@ -39,55 +45,72 @@ class ImportService
     public function identifyLearner(array $row): array
     {
         $method = $this->identityMethod($row);
-        $matched = [];
+        $matches = [];
 
-        $nisn = trim((string) ($row['nisn'] ?? ''));
-        if ($nisn !== '') {
-            $found = Learner::where('nisn', $nisn)->limit(2)->get();
+        $nisn = $this->normalizeIdentifier($row['nisn'] ?? null);
+        if ($nisn !== null) {
+            $found = Learner::query()->where('nisn', $nisn)->limit(2)->get();
 
             if ($found->count() > 1) {
                 return ['learner' => null, 'error' => "NISN '{$nisn}' cocok dengan lebih dari satu siswa.", 'method' => $method];
             }
 
-            $matched[] = $found->first();
+            if ($learner = $found->first()) {
+                $matches[] = $learner;
+            }
         }
 
-        $nis = trim((string) ($row['nis'] ?? ''));
-        if ($nis !== '') {
-            $found = Learner::where('nis', $nis)->limit(2)->get();
+        $nis = $this->normalizeIdentifier($row['nis'] ?? null);
+        if ($nis !== null) {
+            $found = Learner::query()->where('nis', $nis)->limit(2)->get();
 
             if ($found->count() > 1) {
                 return ['learner' => null, 'error' => "NIS '{$nis}' cocok dengan lebih dari satu siswa.", 'method' => $method];
             }
 
-            $matched[] = $found->first();
+            if ($learner = $found->first()) {
+                $matches[] = $learner;
+            }
         }
 
         $name = $this->normalizeText($row['name'] ?? null);
         $birthDate = $this->normalizeDate($row['birth_date'] ?? null);
-        $motherName = $this->normalizeText($row['mother_name'] ?? null);
 
-        if ($name !== null && $birthDate !== null && $motherName !== null) {
-            $found = Learner::query()
-                ->whereRaw('LOWER(TRIM(name)) = ?', [$name])
+        if ($name !== null && $birthDate !== null) {
+            $byName = Learner::query()
                 ->whereDate('birth_date', $birthDate)
-                ->whereRaw("LOWER(TRIM(COALESCE(mother_name, ''))) = ?", [$motherName])
-                ->limit(2)
-                ->get();
+                ->get()
+                ->filter(fn (Learner $learner): bool => $this->normalizeText($learner->name) === $name)
+                ->values();
 
-            if ($found->count() > 1) {
-                return ['learner' => null, 'error' => 'Kombinasi nama + tanggal lahir + nama ibu cocok dengan lebih dari satu siswa.', 'method' => $method];
+            if ($byName->count() > 1) {
+                $motherName = $this->normalizeText($row['mother_name'] ?? null);
+                $narrowed = $motherName === null
+                    ? $byName
+                    : $byName->filter(fn (Learner $learner): bool => $this->normalizeText($learner->mother_name) === $motherName)->values();
+
+                if ($narrowed->count() !== 1) {
+                    return [
+                        'learner' => null,
+                        'error' => 'Nama + tanggal lahir cocok dengan lebih dari satu siswa. Nama ibu tidak cukup untuk membedakannya.',
+                        'method' => $method,
+                    ];
+                }
+
+                $byName = $narrowed;
             }
 
-            $matched[] = $found->first();
+            if ($learner = $byName->first()) {
+                $matches[] = $learner;
+            }
         }
 
-        $learners = collect($matched)->filter()->keyBy('id');
+        $learners = collect($matches)->keyBy('id');
 
         if ($learners->count() > 1) {
             return [
                 'learner' => null,
-                'error' => 'Identitas bertentangan: NISN, NIS, dan kombinasi nama + tanggal lahir + nama ibu mengarah ke siswa yang berbeda.',
+                'error' => 'Identitas bertentangan: NISN, NIS, dan nama + tanggal lahir mengarah ke siswa yang berbeda.',
                 'method' => $method,
             ];
         }
@@ -103,8 +126,8 @@ class ImportService
     {
         return [
             'method' => $this->identityMethod($row),
-            'nisn' => trim((string) ($row['nisn'] ?? '')) ?: null,
-            'nis' => trim((string) ($row['nis'] ?? '')) ?: null,
+            'nisn' => $this->normalizeIdentifier($row['nisn'] ?? null),
+            'nis' => $this->normalizeIdentifier($row['nis'] ?? null),
             'name' => $this->normalizeText($row['name'] ?? null),
             'birth_date' => $this->normalizeDate($row['birth_date'] ?? null),
             'mother_name' => $this->normalizeText($row['mother_name'] ?? null),
@@ -129,11 +152,10 @@ class ImportService
      */
     public function hasValidIdentity(array $row): bool
     {
-        return filled(trim((string) ($row['nisn'] ?? '')))
-            || filled(trim((string) ($row['nis'] ?? '')))
+        return $this->normalizeIdentifier($row['nisn'] ?? null) !== null
+            || $this->normalizeIdentifier($row['nis'] ?? null) !== null
             || ($this->normalizeText($row['name'] ?? null) !== null
-                && $this->normalizeDate($row['birth_date'] ?? null) !== null
-                && $this->normalizeText($row['mother_name'] ?? null) !== null);
+                && $this->normalizeDate($row['birth_date'] ?? null) !== null);
     }
 
     /**
@@ -143,18 +165,17 @@ class ImportService
     {
         $parts = [];
 
-        if (trim((string) ($row['nisn'] ?? '')) !== '') {
+        if ($this->normalizeIdentifier($row['nisn'] ?? null) !== null) {
             $parts[] = 'NISN';
         }
 
-        if (trim((string) ($row['nis'] ?? '')) !== '') {
+        if ($this->normalizeIdentifier($row['nis'] ?? null) !== null) {
             $parts[] = 'NIS';
         }
 
         if ($this->normalizeText($row['name'] ?? null) !== null
-            && $this->normalizeDate($row['birth_date'] ?? null) !== null
-            && $this->normalizeText($row['mother_name'] ?? null) !== null) {
-            $parts[] = 'nama + tanggal lahir + nama ibu';
+            && $this->normalizeDate($row['birth_date'] ?? null) !== null) {
+            $parts[] = 'nama + tanggal lahir';
         }
 
         return implode(' → ', $parts) ?: '-';
@@ -168,20 +189,150 @@ class ImportService
 
         $normalized = preg_replace('/\s+/', ' ', trim(mb_strtolower((string) $value)));
 
-        return $normalized === '' ? null : $normalized;
+        if (! is_string($normalized) || $normalized === '' || $normalized === '-') {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    protected function normalizeIdentifier(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_numeric($value)) {
+            return null;
+        }
+
+        $normalized = trim((string) $value);
+
+        if ($normalized === '' || $normalized === '-') {
+            return null;
+        }
+
+        return $normalized;
     }
 
     protected function normalizeDate(mixed $value): ?string
     {
-        if ($value === null || $value === '') {
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance(\DateTimeImmutable::createFromInterface($value))->format('Y-m-d');
+        }
+
+        if (is_string($value)) {
+            $value = trim($value);
+        }
+
+        if ($value === null || $value === '' || $value === '-') {
             return null;
         }
 
-        try {
-            return Carbon::parse((string) $value)->format('Y-m-d');
-        } catch (\Throwable) {
+        if (is_numeric($value)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value))->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $string = (string) $value;
+        $format = match (true) {
+            (bool) preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $string) => 'j/n/Y',
+            (bool) preg_match('/^\d{1,2}-\d{1,2}-\d{4}$/', $string) => 'j-n-Y',
+            (bool) preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $string) => 'Y-n-j',
+            default => null,
+        };
+
+        if ($format === null) {
             return null;
         }
+
+        $parsed = Carbon::createFromFormat('!'.$format, $string);
+
+        if (! $parsed instanceof Carbon) {
+            return null;
+        }
+
+        $errors = Carbon::getLastErrors();
+
+        if (is_array($errors) && (($errors['warning_count'] ?? 0) > 0 || ($errors['error_count'] ?? 0) > 0)) {
+            return null;
+        }
+
+        return $parsed->format('Y-m-d');
+    }
+
+    protected function isBlankImportValue(mixed $value): bool
+    {
+        if ($value === null) {
+            return true;
+        }
+
+        if (! is_string($value)) {
+            return false;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' || $trimmed === '-';
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function omitBlankUpdateValues(array $data): array
+    {
+        foreach ($data as $field => $value) {
+            if ($this->isBlankImportValue($value)) {
+                unset($data[$field]);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function nullBlankLearnerAttributes(array $data): array
+    {
+        foreach ([
+            'nis', 'nisn', 'birth_place', 'birth_date', 'address', 'religion',
+            'child_order', 'phone', 'admission_date', 'admission_class',
+            'admission_status', 'father_name', 'father_job', 'mother_name',
+            'mother_job', 'guardian_name', 'guardian_job', 'report_number',
+        ] as $field) {
+            if (array_key_exists($field, $data) && $this->isBlankImportValue($data[$field])) {
+                $data[$field] = null;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function conflictingIdentifierMessage(Learner $learner, array $data): ?string
+    {
+        foreach (['nis' => 'NIS', 'nisn' => 'NISN'] as $field => $label) {
+            $value = $data[$field] ?? null;
+
+            if (! is_string($value) || $value === '') {
+                continue;
+            }
+
+            $taken = Learner::query()
+                ->where($field, $value)
+                ->whereKeyNot($learner->id)
+                ->exists();
+
+            if ($taken) {
+                return "{$label} '{$value}' sudah dipakai siswa lain.";
+            }
+        }
+
+        return null;
     }
 
     private function notifyAdmins(string $type, int $imported, int $updated, int $skipped = 0): void
@@ -232,28 +383,34 @@ class ImportService
                 ->where('email', $row['email'])
                 ->first();
 
-            if ($tutor) {
-                $updateData = collect($row)->except('password')->toArray();
+            DB::transaction(function () use ($row, $nip, $tutor, &$imported, &$updated): void {
+                if ($tutor) {
+                    $updateData = collect($row)->except('password')->toArray();
 
-                if ($nip !== null) {
-                    $updateData['nip'] = $nip;
-                } else {
-                    unset($updateData['nip']);
+                    if ($nip !== null) {
+                        $updateData['nip'] = $nip;
+                    } else {
+                        unset($updateData['nip']);
+                    }
+
+                    $updateData['birth_date'] = ! empty($updateData['birth_date']) ? $updateData['birth_date'] : null;
+                    $tutor->update($updateData);
+                    $tutor->user?->update([
+                        'name' => $row['name'],
+                        'email' => $row['email'],
+                    ]);
+                    $updated++;
+
+                    return;
                 }
 
-                $updateData['birth_date'] = ! empty($updateData['birth_date']) ? $updateData['birth_date'] : null;
-                $tutor->update($updateData);
-                $tutor->user->update([
-                    'name' => $row['name'],
-                    'email' => $row['email'],
-                ]);
-                $updated++;
-            } else {
+                $password = filled($row['password'] ?? null) ? (string) $row['password'] : Str::random(16);
+
                 $user = User::firstOrCreate(
                     ['email' => $row['email']],
                     [
                         'name' => $row['name'],
-                        'password' => Hash::make($row['password'] ?? 'password123'),
+                        'password' => Hash::make($password),
                     ],
                 );
 
@@ -274,7 +431,7 @@ class ImportService
                     'is_active' => $row['is_active'] ?? true,
                 ]);
                 $imported++;
-            }
+            });
         }
 
         app(AuditService::class)->logImport('tutor', $imported, $updated, $skipped, $errors);
@@ -303,9 +460,23 @@ class ImportService
         $errors = [];
 
         $activeAcademicYear = AcademicYear::where('is_active', true)->first();
+        $preloadedExists = $this->preloadValidReferenceIds($data, 'learner');
 
         foreach ($data as $index => $row) {
-            $rowErrors = $this->validateRow($row, 'learner');
+            $row['nis'] = $this->normalizeIdentifier($row['nis'] ?? null);
+            $row['nisn'] = $this->normalizeIdentifier($row['nisn'] ?? null);
+
+            foreach (['birth_date', 'admission_date'] as $dateField) {
+                if (array_key_exists($dateField, $row)) {
+                    $row[$dateField] = $this->normalizeDate($row[$dateField]);
+                }
+            }
+
+            if (array_key_exists('child_order', $row) && $this->isBlankImportValue($row['child_order'])) {
+                $row['child_order'] = null;
+            }
+
+            $rowErrors = $this->validateRow($row, 'learner', $preloadedExists);
 
             if (! empty($rowErrors)) {
                 $skipped++;
@@ -328,30 +499,7 @@ class ImportService
             }
 
             $learnerData = $row;
-
-            foreach (['birth_date', 'admission_date'] as $dateField) {
-                if (empty($learnerData[$dateField])) {
-                    $learnerData[$dateField] = null;
-                }
-            }
-
-            foreach (['child_order'] as $intField) {
-                if (isset($learnerData[$intField]) && ($learnerData[$intField] === '' || $learnerData[$intField] === '-')) {
-                    $learnerData[$intField] = null;
-                }
-            }
-
             $learner = $identity['learner'];
-
-            foreach (['nis', 'nisn'] as $identifierField) {
-                if (array_key_exists($identifierField, $learnerData) && trim((string) ($learnerData[$identifierField] ?? '')) === '') {
-                    if ($learner) {
-                        unset($learnerData[$identifierField]);
-                    } else {
-                        $learnerData[$identifierField] = null;
-                    }
-                }
-            }
 
             if ($learner) {
                 if ($mode === self::MODE_SKIP) {
@@ -360,10 +508,24 @@ class ImportService
                     continue;
                 }
 
+                $learnerData = $this->omitBlankUpdateValues($learnerData);
+                $identifierConflict = $this->conflictingIdentifierMessage($learner, $learnerData);
+
+                if ($identifierConflict !== null) {
+                    $skipped++;
+                    $errors[] = [
+                        'row' => $index + 1,
+                        'errors' => ['identity' => [$identifierConflict]],
+                        'context' => $this->identityContext($row),
+                    ];
+
+                    continue;
+                }
+
                 $learner->update($learnerData);
                 $updated++;
             } else {
-                $learner = $this->learner->create($learnerData);
+                $learner = $this->learner->create($this->nullBlankLearnerAttributes($learnerData));
                 $imported++;
             }
 
@@ -381,29 +543,41 @@ class ImportService
         );
     }
 
-    public function importGrades(array $data): ImportResult
+    public function importGrades(array $data, ?int $classId = null): ImportResult
     {
-        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importGradesWithoutAudit($data));
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importGradesWithoutAudit($data, $classId));
     }
 
-    protected function importGradesWithoutAudit(array $data): ImportResult
+    protected function importGradesWithoutAudit(array $data, ?int $classId = null): ImportResult
     {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
         $errors = [];
 
+        $gradeService = app(GradeService::class);
+        $preloadedExists = $this->preloadValidReferenceIds($data, 'grade');
+        $tutorScope = $this->prepareTutorImportScope($data, includeSubjects: true);
+        $targetClassScope = $this->prepareTargetClassScope($data, $classId);
+
         foreach ($data as $index => $row) {
             $identity = $this->resolveTransactionLearner($row);
             $row['learner_id'] ??= $identity['learner']?->id;
 
-            $rowErrors = $this->validateRow($row, 'grade');
+            if ($identity['learner']) {
+                $preloadedExists['learners']['id'][(string) $identity['learner']->id] = true;
+            }
+
+            $rowErrors = $this->validateRow($row, 'grade', $preloadedExists);
 
             if ($identity['error']) {
                 $rowErrors['identity'][] = $identity['error'];
             } elseif (! $identity['learner'] && empty($row['learner_id'])) {
-                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir + nama ibu.';
+                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir.';
             }
+
+            $rowErrors = $this->appendTutorScopeErrors($row, $tutorScope, $rowErrors, requireSubjectMatch: true);
+            $rowErrors = $this->appendTargetClassScopeErrors($row, $classId, $targetClassScope, $rowErrors);
 
             if (! empty($rowErrors)) {
                 $skipped++;
@@ -412,29 +586,46 @@ class ImportService
                 continue;
             }
 
-            $exists = $this->grade
+            $taskScore = ($row['task_score'] ?? null) === '' || ($row['task_score'] ?? null) === null ? 0 : $row['task_score'];
+            $ptsScore = ($row['pts_score'] ?? null) === '' || ($row['pts_score'] ?? null) === null ? 0 : $row['pts_score'];
+            $pasScore = ($row['pas_score'] ?? null) === '' || ($row['pas_score'] ?? null) === null ? 0 : $row['pas_score'];
+            $practiceScore = ($row['practice_score'] ?? null) === '' || ($row['practice_score'] ?? null) === null ? 0 : $row['practice_score'];
+
+            $finalScore = $gradeService->calculateFinalScore(
+                (float) $taskScore,
+                (float) $ptsScore,
+                (float) $pasScore,
+                (float) $practiceScore,
+            );
+            $predicate = $gradeService->determinePredicate($finalScore);
+
+            $grade = $this->grade
                 ->where('learner_id', $row['learner_id'])
                 ->where('subject_id', $row['subject_id'])
                 ->where('academic_year_id', $row['academic_year_id'])
                 ->where('semester_id', $row['semester_id'])
-                ->exists();
+                ->first();
 
-            $row['status'] = 'published';
+            if ($grade && $grade->status === 'locked') {
+                $skipped++;
+                $errors[] = [
+                    'row' => $index + 1,
+                    'errors' => ['status' => ['Nilai sudah terkunci (locked) dan tidak dapat diperbarui.']],
+                    'context' => $this->identityContext($row),
+                ];
 
-            if ($exists) {
-                $grade = $this->grade
-                    ->where('learner_id', $row['learner_id'])
-                    ->where('subject_id', $row['subject_id'])
-                    ->where('academic_year_id', $row['academic_year_id'])
-                    ->where('semester_id', $row['semester_id'])
-                    ->first();
+                continue;
+            }
 
+            if ($grade) {
                 $updateData = [
-                    'task_score' => $row['task_score'] === '' || $row['task_score'] === null ? 0 : $row['task_score'],
-                    'pts_score' => $row['pts_score'] === '' || $row['pts_score'] === null ? 0 : $row['pts_score'],
-                    'pas_score' => $row['pas_score'] === '' || $row['pas_score'] === null ? 0 : $row['pas_score'],
-                    'practice_score' => $row['practice_score'] === '' || $row['practice_score'] === null ? 0 : $row['practice_score'],
-                    'status' => $row['status'],
+                    'task_score' => $taskScore,
+                    'pts_score' => $ptsScore,
+                    'pas_score' => $pasScore,
+                    'practice_score' => $practiceScore,
+                    'final_score' => $finalScore,
+                    'predicate' => $predicate,
+                    'status' => 'published',
                 ];
 
                 if (isset($row['competency_description'])) {
@@ -442,17 +633,20 @@ class ImportService
                 }
 
                 $grade->update($updateData);
-
-                $service = app(GradeService::class);
-                $service->calculateAndSave($grade);
-
                 $updated++;
             } else {
-                $grade = $this->grade->create($row);
+                $createData = array_merge($row, [
+                    'task_score' => $taskScore,
+                    'pts_score' => $ptsScore,
+                    'pas_score' => $pasScore,
+                    'practice_score' => $practiceScore,
+                    'final_score' => $finalScore,
+                    'predicate' => $predicate,
+                    'status' => 'published',
+                ]);
+                unset($createData['class_id']);
 
-                $service = app(GradeService::class);
-                $service->calculateAndSave($grade);
-
+                $this->grade->create($createData);
                 $imported++;
             }
         }
@@ -469,29 +663,40 @@ class ImportService
         );
     }
 
-    public function importAttendances(array $data): ImportResult
+    public function importAttendances(array $data, ?int $classId = null): ImportResult
     {
-        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importAttendancesWithoutAudit($data));
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importAttendancesWithoutAudit($data, $classId));
     }
 
-    protected function importAttendancesWithoutAudit(array $data): ImportResult
+    protected function importAttendancesWithoutAudit(array $data, ?int $classId = null): ImportResult
     {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
         $errors = [];
 
+        $preloadedExists = $this->preloadValidReferenceIds($data, 'attendance');
+        $tutorScope = $this->prepareTutorImportScope($data);
+        $targetClassScope = $this->prepareTargetClassScope($data, $classId);
+
         foreach ($data as $index => $row) {
             $identity = $this->resolveTransactionLearner($row);
             $row['learner_id'] ??= $identity['learner']?->id;
 
-            $rowErrors = $this->validateRow($row, 'attendance');
+            if ($identity['learner']) {
+                $preloadedExists['learners']['id'][(string) $identity['learner']->id] = true;
+            }
+
+            $rowErrors = $this->validateRow($row, 'attendance', $preloadedExists);
 
             if ($identity['error']) {
                 $rowErrors['identity'][] = $identity['error'];
             } elseif (! $identity['learner'] && empty($row['learner_id'])) {
-                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir + nama ibu.';
+                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir.';
             }
+
+            $rowErrors = $this->appendTutorScopeErrors($row, $tutorScope, $rowErrors);
+            $rowErrors = $this->appendTargetClassScopeErrors($row, $classId, $targetClassScope, $rowErrors);
 
             if (! empty($rowErrors)) {
                 $skipped++;
@@ -539,29 +744,40 @@ class ImportService
         );
     }
 
-    public function importHomeroomNotes(array $data): ImportResult
+    public function importHomeroomNotes(array $data, ?int $classId = null): ImportResult
     {
-        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importHomeroomNotesWithoutAudit($data));
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importHomeroomNotesWithoutAudit($data, $classId));
     }
 
-    protected function importHomeroomNotesWithoutAudit(array $data): ImportResult
+    protected function importHomeroomNotesWithoutAudit(array $data, ?int $classId = null): ImportResult
     {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
         $errors = [];
 
+        $preloadedExists = $this->preloadValidReferenceIds($data, 'homeroom-note');
+        $tutorScope = $this->prepareTutorImportScope($data);
+        $targetClassScope = $this->prepareTargetClassScope($data, $classId);
+
         foreach ($data as $index => $row) {
             $identity = $this->resolveTransactionLearner($row);
             $row['learner_id'] ??= $identity['learner']?->id;
 
-            $rowErrors = $this->validateRow($row, 'homeroom-note');
+            if ($identity['learner']) {
+                $preloadedExists['learners']['id'][(string) $identity['learner']->id] = true;
+            }
+
+            $rowErrors = $this->validateRow($row, 'homeroom-note', $preloadedExists);
 
             if ($identity['error']) {
                 $rowErrors['identity'][] = $identity['error'];
             } elseif (! $identity['learner'] && empty($row['learner_id'])) {
-                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir + nama ibu.';
+                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir.';
             }
+
+            $rowErrors = $this->appendTutorScopeErrors($row, $tutorScope, $rowErrors);
+            $rowErrors = $this->appendTargetClassScopeErrors($row, $classId, $targetClassScope, $rowErrors);
 
             if (! empty($rowErrors)) {
                 $skipped++;
@@ -605,29 +821,40 @@ class ImportService
         );
     }
 
-    public function importExtracurriculars(array $data): ImportResult
+    public function importExtracurriculars(array $data, ?int $classId = null): ImportResult
     {
-        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importExtracurricularsWithoutAudit($data));
+        return AuditLogObserver::withoutLogging(fn (): ImportResult => $this->importExtracurricularsWithoutAudit($data, $classId));
     }
 
-    protected function importExtracurricularsWithoutAudit(array $data): ImportResult
+    protected function importExtracurricularsWithoutAudit(array $data, ?int $classId = null): ImportResult
     {
         $imported = 0;
         $updated = 0;
         $skipped = 0;
         $errors = [];
 
+        $preloadedExists = $this->preloadValidReferenceIds($data, 'extracurricular');
+        $tutorScope = $this->prepareTutorImportScope($data);
+        $targetClassScope = $this->prepareTargetClassScope($data, $classId);
+
         foreach ($data as $index => $row) {
             $identity = $this->resolveTransactionLearner($row);
             $row['learner_id'] ??= $identity['learner']?->id;
 
-            $rowErrors = $this->validateRow($row, 'extracurricular');
+            if ($identity['learner']) {
+                $preloadedExists['learners']['id'][(string) $identity['learner']->id] = true;
+            }
+
+            $rowErrors = $this->validateRow($row, 'extracurricular', $preloadedExists);
 
             if ($identity['error']) {
                 $rowErrors['identity'][] = $identity['error'];
             } elseif (! $identity['learner'] && empty($row['learner_id'])) {
-                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir + nama ibu.';
+                $rowErrors['identity'][] = 'Peserta didik tidak ditemukan dari NISN, NIS, atau nama + tanggal lahir.';
             }
+
+            $rowErrors = $this->appendTutorScopeErrors($row, $tutorScope, $rowErrors);
+            $rowErrors = $this->appendTargetClassScopeErrors($row, $classId, $targetClassScope, $rowErrors);
 
             $predicate = $row['predicate'] ?? $row['grade'] ?? '';
 
@@ -693,6 +920,13 @@ class ImportService
         $errors = [];
 
         $subjectGroups = SubjectGroup::pluck('id', 'name');
+        $classIds = collect($data)->pluck('class_id')->filter()->unique()->values()->all();
+        $existingSubjects = $classIds !== []
+            ? Subject::whereIn('class_id', $classIds)->get()
+            : Subject::whereNull('class_id')->get();
+        $subjectsByClassAndName = $existingSubjects->groupBy('class_id')->map(fn ($items) => $items->keyBy('name'));
+        $subjectsByClassAndCode = $existingSubjects->groupBy('class_id')->map(fn ($items) => $items->keyBy('code'));
+        $usedCodes = Subject::pluck('code')->flip()->all();
 
         foreach ($data as $index => $row) {
             $rowErrors = $this->validateRow($row, 'subject');
@@ -717,18 +951,12 @@ class ImportService
             }
 
             $classId = $row['class_id'] ?? null;
+            $classKey = $classId ?? '';
 
-            $subject = Subject::where('class_id', $classId)
-                ->where('name', $row['name'])
-                ->first();
+            $subject = $subjectsByClassAndName->get($classKey)?->get($row['name'])
+                ?? $subjectsByClassAndCode->get($classKey)?->get($row['code']);
 
-            if (! $subject) {
-                $subject = Subject::where('class_id', $classId)
-                    ->where('code', $row['code'])
-                    ->first();
-            }
-
-            if (! $subject && Subject::where('code', $row['code'])->exists()) {
+            if (! $subject && isset($usedCodes[$row['code']])) {
                 $errors[] = ['row' => $index + 1, 'errors' => ['code' => ["Kode '{$row['code']}' sudah digunakan kelas lain."]]];
                 $skipped++;
 
@@ -744,7 +972,7 @@ class ImportService
                 ]);
                 $updated++;
             } else {
-                Subject::create([
+                $created = Subject::create([
                     'code' => $row['code'],
                     'name' => $row['name'],
                     'class_id' => $classId,
@@ -752,6 +980,7 @@ class ImportService
                     'description' => $row['description'] ?? '',
                     'is_active' => $row['is_active'] ?? true,
                 ]);
+                $usedCodes[$created->code] = true;
                 $imported++;
             }
         }
@@ -768,11 +997,275 @@ class ImportService
         );
     }
 
-    public function validateRow(array $row, string $type): array
+    /**
+     * Siapkan peta penempatan kelas binaan tutor dan map class_id mata pelajaran.
+     *
+     * @param  array<int, array<string, mixed>>  $data
+     * @return array{placementMap: array<string, int>, subjectClassMap: array<int, int|null>}|null
+     */
+    protected function prepareTutorImportScope(array $data, bool $includeSubjects = false): ?array
     {
-        $errors = [];
+        $user = Auth::user();
 
-        $rules = match ($type) {
+        if (! $user || $user->hasRole('admin')) {
+            return null;
+        }
+
+        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)
+            ->pluck('class_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $placementMap = [];
+
+        if ($homeroomClassIds !== []) {
+            $yearIds = collect($data)
+                ->pluck('academic_year_id')
+                ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+                ->map(fn ($v): int => (int) $v)
+                ->unique()
+                ->values()
+                ->all();
+
+            $placements = ClassLearner::query()
+                ->whereIn('class_id', $homeroomClassIds)
+                ->when($yearIds !== [], fn ($q) => $q->whereIn('academic_year_id', $yearIds))
+                ->get(['learner_id', 'academic_year_id', 'class_id']);
+
+            foreach ($placements as $placement) {
+                $placementMap["{$placement->learner_id}:{$placement->academic_year_id}"] = (int) $placement->class_id;
+            }
+        }
+
+        $subjectClassMap = [];
+
+        if ($includeSubjects) {
+            $subjectIds = collect($data)
+                ->pluck('subject_id')
+                ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+                ->map(fn ($v): int => (int) $v)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($subjectIds !== []) {
+                $subjectClassMap = Subject::whereIn('id', $subjectIds)
+                    ->pluck('class_id', 'id')
+                    ->map(fn ($classId): ?int => $classId !== null ? (int) $classId : null)
+                    ->all();
+            }
+        }
+
+        return [
+            'placementMap' => $placementMap,
+            'subjectClassMap' => $subjectClassMap,
+        ];
+    }
+
+    /**
+     * Validasi bahwa baris transaksi milik kelas binaan tutor yang sedang login.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array{placementMap: array<string, int>, subjectClassMap: array<int, int|null>}|null  $tutorScope
+     * @param  array<string, array<int, string>>  $rowErrors
+     * @return array<string, array<int, string>>
+     */
+    protected function appendTutorScopeErrors(array $row, ?array $tutorScope, array $rowErrors, bool $requireSubjectMatch = false): array
+    {
+        if ($tutorScope === null) {
+            return $rowErrors;
+        }
+
+        $learnerId = $row['learner_id'] ?? null;
+        $academicYearId = $row['academic_year_id'] ?? null;
+
+        if (! filled($learnerId) || ! filled($academicYearId)
+            || filter_var($learnerId, FILTER_VALIDATE_INT) === false
+            || filter_var($academicYearId, FILTER_VALIDATE_INT) === false) {
+            return $rowErrors;
+        }
+
+        $assignedClassId = $tutorScope['placementMap'][(int) $learnerId.':'.(int) $academicYearId] ?? null;
+
+        if ($assignedClassId === null) {
+            $rowErrors['authorization'][] = 'Peserta didik tidak terdaftar di kelas binaan Anda pada tahun ajaran terkait.';
+
+            return $rowErrors;
+        }
+
+        if ($requireSubjectMatch && filled($row['subject_id'] ?? null) && filter_var($row['subject_id'], FILTER_VALIDATE_INT) !== false) {
+            $subjectClassId = $tutorScope['subjectClassMap'][(int) $row['subject_id']] ?? null;
+
+            if ($subjectClassId !== $assignedClassId) {
+                $rowErrors['authorization'][] = 'Mata pelajaran tidak terdaftar pada kelas binaan peserta didik ini.';
+            }
+        }
+
+        return $rowErrors;
+    }
+
+    /**
+     * Siapkan peta anggota kelas & kepemilikan mapel ketika target kelas dipilih eksplisit.
+     *
+     * @param  array<int, array<string, mixed>>  $data
+     * @return array{placementMap: array<string, bool>, subjectClassMap: array<int, int|null>}|null
+     */
+    protected function prepareTargetClassScope(array $data, ?int $classId = null): ?array
+    {
+        $targetClassIds = collect($data)
+            ->pluck('class_id')
+            ->push($classId)
+            ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+            ->map(fn ($v): int => (int) $v)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($targetClassIds === []) {
+            return null;
+        }
+
+        $yearIds = collect($data)
+            ->pluck('academic_year_id')
+            ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+            ->map(fn ($v): int => (int) $v)
+            ->unique()
+            ->values()
+            ->all();
+
+        $placementMap = [];
+
+        $placements = ClassLearner::query()
+            ->whereIn('class_id', $targetClassIds)
+            ->when($yearIds !== [], fn ($q) => $q->whereIn('academic_year_id', $yearIds))
+            ->get(['learner_id', 'academic_year_id', 'class_id']);
+
+        foreach ($placements as $placement) {
+            $placementMap["{$placement->learner_id}:{$placement->academic_year_id}:{$placement->class_id}"] = true;
+        }
+
+        $subjectIds = collect($data)
+            ->pluck('subject_id')
+            ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+            ->map(fn ($v): int => (int) $v)
+            ->unique()
+            ->values()
+            ->all();
+
+        $subjectClassMap = $subjectIds !== []
+            ? Subject::whereIn('id', $subjectIds)
+                ->pluck('class_id', 'id')
+                ->map(fn ($cid): ?int => $cid !== null ? (int) $cid : null)
+                ->all()
+            : [];
+
+        return [
+            'placementMap' => $placementMap,
+            'subjectClassMap' => $subjectClassMap,
+        ];
+    }
+
+    /**
+     * Validasi bahwa peserta didik & mata pelajaran cocok dengan kelas yang dipilih.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array{placementMap: array<string, bool>, subjectClassMap: array<int, int|null>}|null  $targetClassScope
+     * @param  array<string, array<int, string>>  $rowErrors
+     * @return array<string, array<int, string>>
+     */
+    protected function appendTargetClassScopeErrors(array $row, ?int $classId, ?array $targetClassScope, array $rowErrors): array
+    {
+        if ($targetClassScope === null) {
+            return $rowErrors;
+        }
+
+        $effectiveClassId = $classId ?? (filled($row['class_id'] ?? null) && filter_var($row['class_id'], FILTER_VALIDATE_INT) !== false
+            ? (int) $row['class_id']
+            : null);
+
+        if ($effectiveClassId === null) {
+            return $rowErrors;
+        }
+
+        $learnerId = $row['learner_id'] ?? null;
+        $academicYearId = $row['academic_year_id'] ?? null;
+
+        if (filled($learnerId) && filled($academicYearId)
+            && filter_var($learnerId, FILTER_VALIDATE_INT) !== false
+            && filter_var($academicYearId, FILTER_VALIDATE_INT) !== false) {
+            $key = (int) $learnerId.':'.(int) $academicYearId.':'.$effectiveClassId;
+
+            if (! ($targetClassScope['placementMap'][$key] ?? false)) {
+                $rowErrors['class_id'][] = 'Peserta didik tidak terdaftar pada kelas dan tahun ajaran yang dipilih.';
+            }
+        }
+
+        if (filled($row['subject_id'] ?? null) && filter_var($row['subject_id'], FILTER_VALIDATE_INT) !== false) {
+            $subjectClassId = $targetClassScope['subjectClassMap'][(int) $row['subject_id']] ?? null;
+
+            if ($subjectClassId !== $effectiveClassId) {
+                $rowErrors['subject_id'][] = 'Mata pelajaran tidak terdaftar pada kelas yang dipilih.';
+            }
+        }
+
+        return $rowErrors;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $data
+     * @return array<string, array<string, array<string, bool>>>
+     */
+    protected function preloadValidReferenceIds(array $data, string $type): array
+    {
+        $rules = $this->validationRulesForType($type);
+        $preloaded = [];
+
+        foreach ($rules as $field => $rule) {
+            foreach (explode('|', $rule) as $segment) {
+                if (! str_starts_with($segment, 'exists:')) {
+                    continue;
+                }
+
+                $parts = explode(',', substr($segment, 7));
+                $table = $parts[0] ?? null;
+                $column = $parts[1] ?? 'id';
+
+                if (! $table) {
+                    continue;
+                }
+
+                $values = collect($data)
+                    ->pluck($field)
+                    ->filter(fn ($v): bool => filled($v) && filter_var($v, FILTER_VALIDATE_INT) !== false)
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if ($values === []) {
+                    $preloaded[$table][$column] = [];
+
+                    continue;
+                }
+
+                $preloaded[$table][$column] = DB::table($table)
+                    ->whereIn($column, $values)
+                    ->pluck($column)
+                    ->mapWithKeys(fn ($val): array => [(string) $val => true])
+                    ->all();
+            }
+        }
+
+        return $preloaded;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function validationRulesForType(string $type): array
+    {
+        return match ($type) {
             'tutor' => [
                 'nip' => 'string',
                 'name' => 'required|string',
@@ -821,6 +1314,15 @@ class ImportService
             ],
             default => [],
         };
+    }
+
+    /**
+     * @param  array<string, array<string, array<string, bool>>>|null  $preloadedExists
+     */
+    public function validateRow(array $row, string $type, ?array $preloadedExists = null): array
+    {
+        $errors = [];
+        $rules = $this->validationRulesForType($type);
 
         foreach ($rules as $field => $rule) {
             $segments = explode('|', $rule);
@@ -829,14 +1331,14 @@ class ImportService
                 $errors[$field][] = "{$field} is required.";
             }
 
-            if (isset($row[$field]) && in_array('email', $segments)) {
+            if (in_array('email', $segments) && filled($row[$field] ?? null)) {
                 if (! filter_var($row[$field], FILTER_VALIDATE_EMAIL)) {
                     $errors[$field][] = "{$field} must be a valid email.";
                 }
             }
 
-            if (isset($row[$field]) && in_array('integer', $segments)) {
-                if (! filter_var($row[$field], FILTER_VALIDATE_INT)) {
+            if (in_array('integer', $segments) && filled($row[$field] ?? null)) {
+                if (filter_var($row[$field], FILTER_VALIDATE_INT) === false) {
                     $errors[$field][] = "{$field} must be an integer.";
                 }
             }
@@ -847,15 +1349,21 @@ class ImportService
                     $table = $parts[0] ?? null;
                     $column = $parts[1] ?? 'id';
 
-                    if ($table && ! DB::table($table)->where($column, $row[$field])->exists()) {
-                        $errors[$field][] = "{$field} does not exist in {$table}.";
+                    if ($table) {
+                        $exists = $preloadedExists !== null
+                            ? isset($preloadedExists[$table][$column][(string) $row[$field]])
+                            : DB::table($table)->where($column, $row[$field])->exists();
+
+                        if (! $exists) {
+                            $errors[$field][] = "{$field} does not exist in {$table}.";
+                        }
                     }
                 }
             }
         }
 
         if ($type === 'learner' && ! $this->hasValidIdentity($row)) {
-            $errors['identity'][] = 'Isi minimal NISN, NIS, atau nama + tanggal lahir + nama ibu.';
+            $errors['identity'][] = 'Isi minimal NISN, NIS, atau nama + tanggal lahir.';
         }
 
         return $errors;

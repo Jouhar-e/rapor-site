@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Grades\Pages;
 
+use App\Filament\Concerns\ResolvesHomeroomClasses;
 use App\Filament\Resources\Grades\GradeResource;
 use App\Models\AcademicYear;
 use App\Models\Classes;
@@ -11,7 +12,7 @@ use App\Models\HomeroomTeacher;
 use App\Models\Semester;
 use App\Models\Subject;
 use App\Services\ExcelService;
-use App\Services\GradeService;
+use App\Support\ReferenceDataCache;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\CreateAction;
@@ -37,6 +38,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ManageGrades extends Page implements HasTable
 {
     use InteractsWithTable;
+    use ResolvesHomeroomClasses;
 
     protected static string $resource = GradeResource::class;
 
@@ -73,28 +75,28 @@ class ManageGrades extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus')
                 ->visible(fn () => $this->activeTab === 'input')
                 ->form(fn (Schema $schema): Schema => $this->gradeFormSchema($schema)),
-            Action::make('import')
-                ->label('Import Nilai')
+            Action::make('import')->outlined()
+                ->label('Impor Nilai')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->url(fn (): string => route('filament.admin.pages.import-grade'))
-                ->color('primary')
+                ->color('success')
                 ->visible(fn () => $this->activeTab === 'input'),
-            Action::make('export')
+            Action::make('manageInput')
+                ->label('Input Nilai')
+                ->icon('heroicon-o-pencil-square')
+                ->action(fn () => $this->setActiveTab('input'))
+                ->color('primary')
+                ->visible(fn () => $this->activeTab === 'pivot'),
+            Action::make('export')->outlined()
                 ->label('Ekspor Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
                 ->action('exportPivot')
                 ->visible(fn () => $this->activeTab === 'pivot'),
-            Action::make('manageInput')
-                ->label('Input Nilai')
-                ->icon('heroicon-o-pencil-square')
-                ->action(fn () => $this->setActiveTab('input'))
-                ->color('gray')
-                ->visible(fn () => $this->activeTab === 'pivot'),
-            Action::make('managePivot')
+            Action::make('managePivot')->outlined()
                 ->label('Rekap Nilai')
                 ->icon('heroicon-o-table-cells')
                 ->action(fn () => $this->setActiveTab('pivot'))
@@ -116,12 +118,10 @@ class ManageGrades extends Page implements HasTable
 
     public function mount(): void
     {
-        $activeYear = AcademicYear::where('is_active', true)->where('is_archived', false)->first();
-        $this->academic_year_id = $activeYear?->id;
-        $activeSemester = $activeYear
-            ? Semester::where('academic_year_id', $activeYear->id)->where('is_active', true)->first()
-            : null;
-        $this->semester_id = $activeSemester?->id;
+        $activeYear = ReferenceDataCache::activeAcademicYear();
+        $this->academic_year_id = $activeYear['id'] ?? null;
+        $activeSemester = $activeYear ? ReferenceDataCache::activeSemesterForYear($activeYear['id']) : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
 
         $this->pivotSubjects = $this->getPivotSubjects();
 
@@ -147,7 +147,10 @@ class ManageGrades extends Page implements HasTable
 
     public function updatedAcademicYearId(): void
     {
-        $this->semester_id = null;
+        $activeSemester = filled($this->academic_year_id)
+            ? ReferenceDataCache::activeSemesterForYear((int) $this->academic_year_id)
+            : null;
+        $this->semester_id = $activeSemester['id'] ?? null;
         $this->resetTable();
         $this->refreshStats();
     }
@@ -176,8 +179,12 @@ class ManageGrades extends Page implements HasTable
 
         $this->totalStudents = $learnerCountQuery->distinct('learner_id')->count('learner_id');
 
-        $gradeQuery = Grade::whereIn('learner_id', function ($q) use ($classIds) {
-            $q->select('learner_id')->from('class_learners')->whereIn('class_id', $classIds);
+        $gradeQuery = Grade::whereExists(function ($subQuery) use ($classIds) {
+            $subQuery->selectRaw('1')
+                ->from('class_learners as cl_filter')
+                ->whereColumn('cl_filter.learner_id', 'grades.learner_id')
+                ->whereColumn('cl_filter.academic_year_id', 'grades.academic_year_id')
+                ->whereIn('cl_filter.class_id', $classIds);
         })
             ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
             ->when($this->semester_id, fn ($q) => $q->where('semester_id', $this->semester_id));
@@ -189,22 +196,7 @@ class ManageGrades extends Page implements HasTable
 
     protected function getAccessibleClassIds(): array
     {
-        if ($this->class_id) {
-            return [$this->class_id];
-        }
-
-        $user = Filament::auth()->user();
-        $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
-
-        if ($homeroomClassIds->isNotEmpty()) {
-            return $homeroomClassIds->toArray();
-        }
-
-        if ($user->hasRole('admin')) {
-            return Classes::pluck('id')->toArray();
-        }
-
-        return [];
+        return $this->resolveAccessibleClassIds($this->class_id);
     }
 
     public function filterForm(Schema $schema): Schema
@@ -213,10 +205,10 @@ class ManageGrades extends Page implements HasTable
         $homeroomClassIds = HomeroomTeacher::where('user_id', $user->id)->pluck('class_id');
         $components = [];
 
-        if ($homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
-            $classOptions = $homeroomClassIds->isNotEmpty()
-                ? Classes::whereIn('id', $homeroomClassIds)->pluck('name', 'id')
-                : Classes::pluck('name', 'id');
+        if ($user->hasRole('admin') || $homeroomClassIds->isEmpty() || $homeroomClassIds->count() > 1) {
+            $classOptions = $user->hasRole('admin')
+                ? ReferenceDataCache::classOptions()
+                : ReferenceDataCache::classOptions(classIds: $homeroomClassIds->all());
 
             $components[] = Select::make('class_id')
                 ->label('Kelas')
@@ -228,7 +220,7 @@ class ManageGrades extends Page implements HasTable
 
         $components[] = Select::make('academic_year_id')
             ->label('Tahun Ajaran')
-            ->options(fn () => AcademicYear::where('is_archived', false)->pluck('name', 'id'))
+            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
             ->placeholder('Semua Tahun Ajaran')
             ->live()
             ->afterStateUpdated(fn () => $this->updatedAcademicYearId());
@@ -241,19 +233,13 @@ class ManageGrades extends Page implements HasTable
             ->afterStateUpdated(fn () => $this->updatedSemesterId());
 
         return $schema
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->components($components);
     }
 
     protected function getSemesterOptions(): array
     {
-        $query = Semester::whereHas('academicYear', fn ($q) => $q->where('is_archived', false));
-
-        if ($this->academic_year_id) {
-            $query->where('academic_year_id', $this->academic_year_id);
-        }
-
-        return $query->pluck('name', 'id')->toArray();
+        return ReferenceDataCache::semesterOptions($this->academic_year_id);
     }
 
     public function table(Table $table): Table
@@ -281,23 +267,33 @@ class ManageGrades extends Page implements HasTable
                 TextColumn::make('task_score')
                     ->label('Tugas')
                     ->numeric(2)
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('pts_score')
                     ->label('PTS')
                     ->numeric(2)
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('pas_score')
                     ->label('PAS')
                     ->numeric(2)
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('practice_score')
                     ->label('Praktik')
                     ->numeric(2)
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('final_score')
                     ->label('Nilai Akhir')
                     ->numeric(2)
-                    ->sortable(),
+                    ->sortable()
+                    ->alignCenter()
+                    ->extraCellAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('predicate')
                     ->label('Predikat')
                     ->badge()
@@ -341,19 +337,26 @@ class ManageGrades extends Page implements HasTable
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(10)
             ->recordActions([
-                EditAction::make()
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square')
                     ->form(fn (Schema $schema): Schema => $this->gradeFormSchema($schema)),
-                DeleteAction::make(),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash'),
             ])
             ->bulkActions([
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash'),
                 BulkAction::make('publishSelected')
                     ->label('Terbitkan')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->visible(fn (): bool => (bool) Filament::auth()->user()?->can('grade.publish'))
                     ->action(function (Collection $records): void {
-                        $records->each(fn (Grade $grade) => $grade->status === 'draft'
-                            ? app(GradeService::class)->publishGrade($grade) : null);
+                        abort_unless(Filament::auth()->user()?->can('grade.publish'), 403);
+
+                        $draftIds = $records->where('status', 'draft')->pluck('id')->all();
+
+                        if ($draftIds !== []) {
+                            Grade::whereIn('id', $draftIds)->update(['status' => 'published']);
+                        }
+
                         Notification::make()->title('Nilai diterbitkan')->success()->send();
                     })
                     ->deselectRecordsAfterCompletion(),
@@ -363,7 +366,10 @@ class ManageGrades extends Page implements HasTable
 
     protected function getInputQuery(): Builder
     {
-        $query = Grade::query();
+        $query = Grade::query()->with([
+            'learner:id,name',
+            'subject:id,name',
+        ]);
 
         $classIds = $this->getAccessibleClassIds();
 
@@ -372,8 +378,13 @@ class ManageGrades extends Page implements HasTable
         }
 
         if (! empty($classIds)) {
-            $learnerIds = ClassLearner::whereIn('class_id', $classIds)->pluck('learner_id');
-            $query->whereIn('learner_id', $learnerIds);
+            $query->whereExists(function ($subQuery) use ($classIds) {
+                $subQuery->selectRaw('1')
+                    ->from('class_learners as cl_filter')
+                    ->whereColumn('cl_filter.learner_id', 'grades.learner_id')
+                    ->whereColumn('cl_filter.academic_year_id', 'grades.academic_year_id')
+                    ->whereIn('cl_filter.class_id', $classIds);
+            });
         }
 
         return $query
@@ -432,6 +443,7 @@ class ManageGrades extends Page implements HasTable
                 ->label($subject->name)
                 ->alignCenter()
                 ->sortable()
+                ->extraCellAttributes(['class' => 'tabular-nums'])
                 ->state(function (mixed $record) use ($subjectId): string {
                     return $record?->{"subject_{$subjectId}"} ?? '-';
                 })
@@ -455,9 +467,11 @@ class ManageGrades extends Page implements HasTable
 
     protected function getPivotQuery(): Builder
     {
-        $learnerIds = ClassLearner::where('class_id', $this->class_id)
-            ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
-            ->pluck('learner_id');
+        $accessibleClassIds = $this->getAccessibleClassIds();
+
+        if (! $this->class_id || ! in_array($this->class_id, $accessibleClassIds, true)) {
+            return Grade::query()->whereRaw('0 = 1');
+        }
 
         $subjectIds = $this->getPivotSubjects()->pluck('id');
         $subjectCasts = $subjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', ');
@@ -478,7 +492,13 @@ class ManageGrades extends Page implements HasTable
             ->join('learners as l', 'l.id', '=', 'g.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'g.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'g.semester_id')
-            ->whereIn('g.learner_id', $learnerIds)
+            ->whereExists(function ($subQuery): void {
+                $subQuery->selectRaw('1')
+                    ->from('class_learners as cl_filter')
+                    ->whereColumn('cl_filter.learner_id', 'g.learner_id')
+                    ->whereColumn('cl_filter.academic_year_id', 'g.academic_year_id')
+                    ->where('cl_filter.class_id', $this->class_id);
+            })
             ->when($this->academic_year_id, fn ($q) => $q->where('g.academic_year_id', $this->academic_year_id))
             ->when($this->semester_id, fn ($q) => $q->where('g.semester_id', $this->semester_id))
             ->where('ay.is_archived', false)
@@ -504,9 +524,8 @@ class ManageGrades extends Page implements HasTable
             abort(400, 'Pilih kelas terlebih dahulu.');
         }
 
-        $learnerIds = ClassLearner::where('class_id', $this->class_id)
-            ->when($this->academic_year_id, fn ($q) => $q->where('academic_year_id', $this->academic_year_id))
-            ->pluck('learner_id');
+        $accessibleClassIds = $this->getAccessibleClassIds();
+        abort_unless(in_array($this->class_id, $accessibleClassIds, true), 403);
 
         $exportSubjectIds = $this->getPivotSubjects()->pluck('id');
         $subjectCasts = $exportSubjectIds->map(fn ($id) => "MAX(CASE WHEN g.subject_id = {$id} THEN g.final_score END) as subject_{$id}")->implode(', ');
@@ -527,7 +546,13 @@ class ManageGrades extends Page implements HasTable
             ->join('learners as l', 'l.id', '=', 'g.learner_id')
             ->join('academic_years as ay', 'ay.id', '=', 'g.academic_year_id')
             ->join('semesters as s', 's.id', '=', 'g.semester_id')
-            ->whereIn('g.learner_id', $learnerIds)
+            ->whereExists(function ($subQuery): void {
+                $subQuery->selectRaw('1')
+                    ->from('class_learners as cl_filter')
+                    ->whereColumn('cl_filter.learner_id', 'g.learner_id')
+                    ->whereColumn('cl_filter.academic_year_id', 'g.academic_year_id')
+                    ->where('cl_filter.class_id', $this->class_id);
+            })
             ->when($this->academic_year_id, fn ($q) => $q->where('g.academic_year_id', $this->academic_year_id))
             ->when($this->semester_id, fn ($q) => $q->where('g.semester_id', $this->semester_id))
             ->where('ay.is_archived', false)

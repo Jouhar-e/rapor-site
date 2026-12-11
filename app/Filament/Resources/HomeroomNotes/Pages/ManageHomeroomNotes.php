@@ -14,17 +14,17 @@ class ManageHomeroomNotes extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'),
+            Action::make('import')->outlined()
+                ->label('Impor Catatan')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->url(fn (): string => route('filament.admin.pages.import-homeroom-note'))
+                ->color('success'),
+            Action::make('back')->outlined()
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => HomeroomNoteResource::getUrl('index'))
                 ->color('gray'),
-            Action::make('import')
-                ->label('Import Catatan')
-                ->icon('heroicon-o-arrow-up-tray')
-                ->url(fn (): string => route('filament.admin.pages.import-homeroom-note'))
-                ->color('primary'),
-            CreateAction::make(),
         ];
     }
 }

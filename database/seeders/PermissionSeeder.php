@@ -52,7 +52,7 @@ class PermissionSeeder extends Seeder
             'attendance.view', 'attendance.create', 'attendance.edit',
             'learner-extracurricular.view', 'learner-extracurricular.create', 'learner-extracurricular.edit',
             'homeroom-note.view', 'homeroom-note.create', 'homeroom-note.edit',
-            'import.tutor', 'import.learner', 'import.grade', 'import.attendance', 'import.homeroom-note', 'import.extracurricular', 'import.subject',
+            'import.grade', 'import.attendance', 'import.homeroom-note', 'import.extracurricular',
             'export.grade',
             'promotion.view',
             'learner-report.view',

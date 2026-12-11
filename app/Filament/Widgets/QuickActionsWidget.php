@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\Learners\LearnerResource;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
 
@@ -65,10 +66,10 @@ class QuickActionsWidget extends Widget
                 'color' => 'warning',
             ],
             [
-                'label' => 'Tambah Warga Belajar',
-                'description' => 'Registrasi peserta baru',
-                'icon' => 'heroicon-o-user-plus',
-                'url' => route('filament.admin.resources.learners.index'),
+                'label' => 'Kelola Warga Belajar',
+                'description' => 'Buka daftar peserta didik',
+                'icon' => 'heroicon-o-user-group',
+                'url' => LearnerResource::getUrl('index'),
                 'color' => 'info',
             ],
             [

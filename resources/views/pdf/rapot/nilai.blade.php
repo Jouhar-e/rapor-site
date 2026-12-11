@@ -4,8 +4,8 @@
 
     <style>
         /* ==========================================
-               HEADER RAPOR
-            ========================================== */
+                   HEADER RAPOR
+                ========================================== */
 
         .header {
             width: 100%;
@@ -72,8 +72,8 @@
         }
 
         /* ==========================================
-               TABEL NILAI
-            ========================================== */
+                   TABEL NILAI
+                ========================================== */
 
         .nilai {
             width: 100%;
@@ -88,13 +88,11 @@
             vertical-align: top;
         }
 
-        .nilai th {
-            text-align: center;
-            font-weight: bold;
-        }
-
         .nilai .no {
             width: 8mm;
+        }
+
+        .nilai td.no {
             text-align: center;
             vertical-align: middle;
             font-weight: bold;
@@ -102,12 +100,18 @@
 
         .nilai .mapel {
             width: 70mm;
+        }
+
+        .nilai td.mapel {
             vertical-align: middle;
             text-align: left;
         }
 
         .nilai .nilai-akhir {
             width: 20mm;
+        }
+
+        .nilai td.nilai-akhir {
             text-align: center;
             vertical-align: middle;
             font-weight: bold;
@@ -125,8 +129,8 @@
         }
 
         /* ==========================================
-               EKSTRAKURIKULER
-            ========================================== */
+                   EKSTRAKURIKULER
+                ========================================== */
 
         .ekskul-title {
             margin-top: 8mm;
@@ -148,13 +152,11 @@
             vertical-align: top;
         }
 
-        .ekskul th {
-            text-align: center;
-            font-weight: bold;
-        }
-
         .ekskul .no {
             width: 8mm;
+        }
+
+        .ekskul td.no {
             text-align: center;
             vertical-align: middle;
             font-weight: bold;
@@ -162,11 +164,17 @@
 
         .ekskul .nama {
             width: 70mm;
+        }
+
+        .ekskul td.nama {
             vertical-align: middle;
         }
 
         .ekskul .predikat {
             width: 22mm;
+        }
+
+        .ekskul td.predikat {
             text-align: center;
             vertical-align: middle;
             font-weight: bold;
@@ -178,8 +186,8 @@
         }
 
         /* ==========================================
-               ABSENSI
-            ========================================== */
+                   ABSENSI
+                ========================================== */
 
         .absensi-title {
             margin-top: 8mm;
@@ -200,23 +208,32 @@
             padding: 5px;
         }
 
-        .absensi th {
-            text-align: center;
-            font-weight: bold;
-        }
-
         .absensi .label {
             width: 60mm;
         }
 
         .absensi .jumlah {
             width: 25mm;
+        }
+
+        .absensi td.jumlah {
             text-align: center;
         }
 
+        .nilai th,
+        .ekskul th,
+        .absensi th {
+            font-size: 10pt;
+            font-weight: bold;
+            text-align: center;
+            vertical-align: middle;
+            padding: 6px 8px;
+            line-height: 1.3;
+        }
+
         /* ==========================================
-               CATATAN WALI KELAS
-            ========================================== */
+                   CATATAN WALI KELAS
+                ========================================== */
 
         .catatan-title {
             margin-top: 8mm;
@@ -226,7 +243,8 @@
         }
 
         .catatan-box {
-            width: 93%;
+            width: 100%;
+            box-sizing: border-box;
             min-height: 27mm;
             border: 1px solid #000;
             padding: 5mm;
@@ -236,8 +254,8 @@
         }
 
         /* ==========================================
-               TANDA TANGAN
-            ========================================== */
+                   TANDA TANGAN
+                ========================================== */
 
         .signature {
             width: 100%;
@@ -247,11 +265,35 @@
         }
 
         .signature td {
-            width: 33.33%;
-            padding-left: 6mm;
+            padding: 0;
             border: none;
             vertical-align: top;
             font-size: 10pt;
+        }
+
+        .signature td.parent {
+            width: 30%;
+            text-align: left;
+        }
+
+        .signature td.headmaster {
+            width: 35%;
+            text-align: center;
+        }
+
+        .signature td.homeroom {
+            width: 35%;
+            text-align: right;
+        }
+
+        .signature-block {
+            display: inline-block;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .signature-title {
+            line-height: 1.35;
         }
 
         .signature-space {
@@ -260,8 +302,18 @@
 
         .signature-name {
             display: inline-block;
+            white-space: nowrap;
+            font-size: 10pt;
             font-weight: bold;
             text-decoration: underline;
+        }
+
+        .signature-name--long {
+            font-size: 9.5pt;
+        }
+
+        .signature-name--xlong {
+            font-size: 8.5pt;
         }
 
         .signature-nip {
@@ -270,7 +322,21 @@
             font-size: 9pt;
             text-align: left;
         }
-        
+
+        /* ==========================================
+                   SERAGAMKAN HEADER KOLOM (TH)
+                ========================================== */
+
+        .nilai th,
+        .ekskul th,
+        .absensi th {
+            font-size: 9.5pt !important;
+            font-weight: bold !important;
+            text-align: center !important;
+            vertical-align: middle !important;
+            padding: 6px 5px !important;
+            line-height: 1.3 !important;
+        }
     </style>
 
     <div class="page">
@@ -319,7 +385,7 @@
                         <tr>
                             <td class="label">Kelas</td>
                             <td class="colon">:</td>
-                            <td class="value">{{ $class->name }}</td>
+                            <td class="value">{{ $class?->name ?? '-' }}</td>
                         </tr>
 
                         <tr>
@@ -543,53 +609,61 @@
 
         <table class="absensi">
 
-            <tr>
+            <thead>
 
-                <th class="label">
-                    Keterangan
-                </th>
+                <tr>
 
-                <th class="jumlah">
-                    Hari
-                </th>
+                    <th class="label">
+                        Keterangan
+                    </th>
 
-            </tr>
+                    <th class="jumlah">
+                        Hari
+                    </th>
 
-            <tr>
+                </tr>
 
-                <td>Sakit</td>
+            </thead>
 
-                <td class="jumlah">
+            <tbody>
 
-                    {{ $attendance?->total_sick ?? 0 }}
+                <tr>
 
-                </td>
+                    <td>Sakit</td>
 
-            </tr>
+                    <td class="jumlah">
 
-            <tr>
+                        {{ $attendance?->total_sick ?? 0 }}
 
-                <td>Izin</td>
+                    </td>
 
-                <td class="jumlah">
+                </tr>
 
-                    {{ $attendance?->total_permission ?? 0 }}
+                <tr>
 
-                </td>
+                    <td>Izin</td>
 
-            </tr>
+                    <td class="jumlah">
 
-            <tr>
+                        {{ $attendance?->total_permission ?? 0 }}
 
-                <td>Tanpa Keterangan</td>
+                    </td>
 
-                <td class="jumlah">
+                </tr>
 
-                    {{ $attendance?->total_absent ?? 0 }}
+                <tr>
 
-                </td>
+                    <td>Tanpa Keterangan</td>
 
-            </tr>
+                    <td class="jumlah">
+
+                        {{ $attendance?->total_absent ?? 0 }}
+
+                    </td>
+
+                </tr>
+
+            </tbody>
 
         </table>
 
@@ -617,86 +691,80 @@
      TANDA TANGAN
 ========================================== --}}
 
+        @php
+            $headmasterName = (string) ($school->headmaster_name ?? '');
+            $homeroomName = (string) ($homeroomTeacher?->user?->name ?? '-');
+
+            $signatureNameClass = static function (string $name): string {
+                $length = mb_strlen(trim($name));
+
+                return match (true) {
+                    $length > 36 => 'signature-name signature-name--xlong',
+                    $length > 28 => 'signature-name signature-name--long',
+                    default => 'signature-name',
+                };
+            };
+        @endphp
+
         <table class="signature">
 
             <tr>
 
                 <td class="parent">
-                    <div class="signature-title">
-                        Mengetahui,
-                        <br>
-                        Orang Tua / Wali
+                    <div class="signature-block" style="display: inline-block; text-align: left;">
+                        <div class="signature-title">
+                            Mengetahui,
+                            <br>
+                            Orang Tua / Wali
+                        </div>
+
+                        <div class="signature-space"></div>
+
+                        <span class="signature-name">
+                            (................................)
+                        </span>
                     </div>
                 </td>
 
                 <td class="headmaster">
+                    <div class="signature-block" style="display: inline-block; text-align: left;">
+                        <div class="signature-title">
+                            &nbsp;
+                            <br>
+                            Kepala {{ $school->name }}
+                        </div>
 
-                    <div class="signature-title">
+                        <div class="signature-space"></div>
 
+                        <div class="{{ $signatureNameClass($headmasterName) }}">
+                            {{ $headmasterName }}
+                        </div>
 
-
-                        <br>
-
-                        Kepala {{ $school->name }}
-
+                        <div class="signature-nip">
+                            NIP : {{ $school->headmaster_nip ?: '-' }}
+                        </div>
                     </div>
-
                 </td>
 
                 <td class="homeroom">
-                    {{ $school->city }},
-                    {{ \Carbon\Carbon::parse($printDate)->translatedFormat('d F Y') }}
-                    <br>
-                    Wali Kelas
+                    <div class="signature-block" style="display: inline-block; text-align: left;">
+                        <div class="signature-title">
+                            {{ $school->city }},
+                            {{ \Carbon\Carbon::parse($printDate)->translatedFormat('d F Y') }}
+                            <br>
+                            Wali Kelas
+                        </div>
 
-                </td>
+                        <div class="signature-space"></div>
 
-            </tr>
+                        <div class="{{ $signatureNameClass($homeroomName) }}">
+                            {{ $homeroomName }}
+                        </div>
 
-            <tr>
-
-                <td class="signature-space"></td>
-
-                <td class="signature-space"></td>
-
-                <td class="signature-space"></td>
-
-            </tr>
-
-            <tr>
-
-                <td>
-
-                    <span class="signature-name">
-
-                        (................................)
-
-                    </span>
-
-                </td>
-
-                <td class="headmaster">
-
-                    <div class="signature-name">
-                        {{ strtoupper($school->headmaster_name) }}
+                        <div class="signature-nip">
+                            NIP : {{ $homeroomTeacherNip ?: '-' }}
+                        </div>
                     </div>
-
-                    <div class="signature-nip">
-                        NIP : {{ $school->headmaster_nip ?: '-' }}
-                    </div>
-
-                </td>
-
-                <td class="homeroom">
-
-                    <div class="signature-name">
-                        {{ strtoupper($homeroomTeacher?->user?->name ?? '-') }}
-                    </div>
-
-                    <div class="signature-nip" style="text-align: left;">
-                        NIP : {{ $homeroomTeacherNip ?: '-' }}
-                    </div>
-
                 </td>
 
             </tr>

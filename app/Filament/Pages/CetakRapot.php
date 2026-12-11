@@ -2,11 +2,10 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\AcademicYear;
 use App\Models\Classes;
 use App\Models\ClassLearner;
-use App\Models\Semester;
 use App\Services\ReportCardService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action as TableAction;
 use Filament\Actions\BulkAction;
@@ -21,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use UnitEnum;
@@ -62,7 +62,16 @@ class CetakRapot extends Page implements HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $activeAcademicYear = ReferenceDataCache::activeAcademicYear();
+        $activeAcademicYearId = $activeAcademicYear['id'] ?? null;
+        $activeSemesterId = $activeAcademicYear
+            ? (ReferenceDataCache::activeSemesterForYear($activeAcademicYear['id'])['id'] ?? null)
+            : null;
+
+        $this->form->fill([
+            'academic_year_id' => $activeAcademicYearId,
+            'semester_id' => $activeSemesterId,
+        ]);
     }
 
     public function updated($propertyName): void
@@ -78,21 +87,23 @@ class CetakRapot extends Page implements HasTable
             ->components([
                 Select::make('academic_year_id')
                     ->label('Tahun Ajaran')
-                    ->options(AcademicYear::where('is_archived', false)->pluck('name', 'id'))
+                    ->options(fn (): array => ReferenceDataCache::academicYearOptions())
                     ->placeholder('Pilih Tahun Ajaran')
                     ->live()
-                    ->afterStateUpdated(function (callable $set) {
-                        $set('semester_id', null);
+                    ->afterStateUpdated(function ($state, callable $set): void {
+                        $activeSemester = filled($state)
+                            ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                            : null;
+                        $set('semester_id', $activeSemester['id'] ?? null);
                         $set('class_id', null);
                         $this->resetTable();
                     }),
                 Select::make('semester_id')
                     ->label('Semester')
                     ->live()
-                    ->options(fn (callable $get) => Semester::when(
-                        $get('academic_year_id'),
-                        fn (Builder $q, $v) => $q->where('academic_year_id', $v)
-                    )->pluck('name', 'id'))
+                    ->options(fn (callable $get): array => ReferenceDataCache::semesterOptions(
+                        filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                    ))
                     ->placeholder('Pilih Semester')
                     ->afterStateUpdated(function (callable $set) {
                         $set('class_id', null);
@@ -100,19 +111,22 @@ class CetakRapot extends Page implements HasTable
                     }),
                 Select::make('class_id')
                     ->label('Kelas')
+                    ->searchable()
+                    ->preload()
                     ->live()
                     ->options(function (callable $get) {
                         $query = Classes::query();
+                        $user = auth()->user();
 
-                        if (! auth()->user()->can('report.view')) {
-                            $query->whereIn('id', auth()->user()->homeroomTeachers()->pluck('class_id'));
+                        if (! $user?->hasRole('admin')) {
+                            $classIds = $user?->homeroomTeachers()->pluck('class_id')->all() ?? [];
+                        } else {
+                            $classIds = null;
                         }
 
-                        if ($get('academic_year_id')) {
-                            $query->whereHas('classLearners', fn (Builder $q) => $q->where('academic_year_id', $get('academic_year_id')));
-                        }
+                        $academicYearId = filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null;
 
-                        return $query->pluck('name', 'id');
+                        return ReferenceDataCache::classOptions($academicYearId, $classIds);
                     })
                     ->placeholder('Pilih Kelas')
                     ->afterStateUpdated(fn () => $this->resetTable()),
@@ -124,6 +138,8 @@ class CetakRapot extends Page implements HasTable
                         'biodata' => 'Biodata Peserta Didik (Halaman 3)',
                         'nilai' => 'Nilai Akademik (Halaman 4+)',
                     ])
+                    ->required()
+                    ->rules(['array', 'min:1'])
                     ->columns(2)
                     ->columnSpanFull()
                     ->default(['cover', 'identitas', 'biodata', 'nilai'])
@@ -131,9 +147,11 @@ class CetakRapot extends Page implements HasTable
                 DatePicker::make('print_date')
                     ->label('Tanggal Cetak')
                     ->default(now()->format('Y-m-d'))
-                    ->required(),
+                    ->required()
+                    ->rules(['date'])
+                    ->live(),
             ])
-            ->columns(['default' => 1, 'md' => 4])
+            ->columns(['default' => 1, 'md' => 3])
             ->statePath('filters');
     }
 
@@ -142,7 +160,8 @@ class CetakRapot extends Page implements HasTable
         return $table
             ->query(
                 ClassLearner::query()
-                    ->with('learner')
+                    ->select(['id', 'learner_id', 'class_id', 'academic_year_id'])
+                    ->with('learner:id,name,report_number,nis,nisn')
                     ->when(
                         $this->filters['academic_year_id'] ?? null,
                         fn (Builder $q, $v) => $q->where('academic_year_id', $v)
@@ -152,51 +171,136 @@ class CetakRapot extends Page implements HasTable
                         fn (Builder $q, $v) => $q->where('class_id', $v)
                     )
                     ->when(
-                        ! auth()->user()->can('report.view'),
+                        ! auth()->user()?->hasRole('admin'),
                         fn (Builder $q) => $q->whereIn(
                             'class_id',
-                            auth()->user()->homeroomTeachers()->pluck('class_id')
+                            auth()->user()?->homeroomTeachers()->pluck('class_id') ?? []
                         )
                     )
             )
             ->columns([
-                TextColumn::make('learner.report_number')->label('Nomor Rapor')->searchable()->alignCenter(),
-                TextColumn::make('learner.nis')->label('NIS')->searchable(),
-                TextColumn::make('learner.nisn')->label('NISN')->searchable(),
-                TextColumn::make('learner.name')->label('Nama')->searchable(),
+                TextColumn::make('learner.report_number')->label('Nomor Rapor')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('learner.nis')->label('NIS')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('learner.nisn')->label('NISN')->searchable()->sortable()->alignCenter()->extraCellAttributes(['class' => 'tabular-nums']),
+                TextColumn::make('learner.name')->label('Nama')->searchable()->sortable(),
             ])
             ->recordUrl(null)
             ->actions([
+                TableAction::make('preview')
+                    ->label('Preview')
+                    ->icon('heroicon-o-eye')
+                    ->button()
+                    ->size('sm')
+                    ->color('gray')
+                    ->outlined()
+                    ->modalWidth('7xl')
+                    ->modalHeading(fn (ClassLearner $record): string => 'Preview Rapor - '.$record->learner->name)
+                    ->mountUsing(function (TableAction $action): void {
+                        if (! $this->isPrintFilterValid()) {
+                            $this->notifyIncompletePrintFilters();
+                            $action->cancel();
+                        }
+                    })
+                    ->modalContent(fn (ClassLearner $record): View => view(
+                        'filament.pages.actions.preview-rapor',
+                        ['pdfUrl' => $this->getPdfUrl($record, true)],
+                    ))
+                    ->modalContentFooter(fn (ClassLearner $record): View => view(
+                        'filament.pages.actions.preview-rapor-footer',
+                        ['downloadUrl' => $this->getPdfUrl($record, false)],
+                    ))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->disabled(fn (): bool => ! $this->isPrintFilterValid())
+                    ->tooltip(fn (): ?string => $this->isPrintFilterValid() ? null : $this->getIncompletePrintFiltersMessage()),
                 TableAction::make('cetak')
-                    ->label('Cetak Rapot')
-                    ->icon('heroicon-o-printer')
-                    ->action(fn (ClassLearner $record) => $this->cetakPerorangan($record)),
+                    ->label('Unduh PDF')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->button()
+                    ->size('sm')
+                    ->color('success')
+                    ->outlined()
+                    ->url(fn (ClassLearner $record): string => $this->getPdfUrl($record, false))
+                    ->disabled(fn (): bool => ! $this->isPrintFilterValid())
+                    ->tooltip(fn (): ?string => $this->isPrintFilterValid() ? null : $this->getIncompletePrintFiltersMessage()),
             ])
             ->bulkActions([
                 BulkAction::make('cetakTerpilih')
                     ->label('Cetak Terpilih')
-                    ->icon('heroicon-o-document-arrow-down')
+                    ->icon('heroicon-o-printer')
+                    ->color('primary')
+                    ->disabled(fn (): bool => ! $this->isPrintFilterValid())
+                    ->tooltip(fn (): ?string => $this->isPrintFilterValid() ? null : $this->getIncompletePrintFiltersMessage())
                     ->action(fn (Collection $records) => $this->cetakMassal($records)),
             ]);
     }
 
+    protected function isPrintFilterValid(): bool
+    {
+        $sections = $this->filters['sections'] ?? null;
+
+        return filled($this->filters['academic_year_id'] ?? null)
+            && filled($this->filters['semester_id'] ?? null)
+            && is_array($sections)
+            && count($sections) > 0
+            && filled($this->filters['print_date'] ?? null);
+    }
+
+    protected function getIncompletePrintFiltersMessage(): string
+    {
+        return 'Centang minimal 1 Bagian yang Dicetak dan isi Tanggal Cetak terlebih dahulu.';
+    }
+
+    protected function notifyIncompletePrintFilters(): void
+    {
+        Notification::make()
+            ->danger()
+            ->title('Filter belum lengkap')
+            ->body('Pilih minimal 1 Bagian yang Dicetak dan isi Tanggal Cetak terlebih dahulu.')
+            ->send();
+    }
+
+    protected function getPdfUrl(ClassLearner $record, bool $preview): string
+    {
+        $parameters = [
+            'classLearner' => $record->getKey(),
+            'academic_year_id' => $this->filters['academic_year_id'] ?? null,
+            'semester_id' => $this->filters['semester_id'] ?? null,
+            'sections' => $this->filters['sections'] ?? [],
+            'print_date' => $this->filters['print_date'] ?? null,
+        ];
+
+        if ($preview) {
+            $parameters['preview'] = 1;
+        }
+
+        return route('report-card.pdf', $parameters);
+    }
+
     public function cetakPerorangan(ClassLearner $record): mixed
     {
-        $sections = $this->filters['sections'] ?? ['cover', 'identitas', 'biodata', 'nilai'];
+        $academicYearId = filled($this->filters['academic_year_id'] ?? null)
+            ? (int) $this->filters['academic_year_id']
+            : null;
 
-        $academicYearId = $this->filters['academic_year_id'] ?? $record->academic_year_id;
-        $semesterId = $this->filters['semester_id'] ?? $record->semester_id;
-        $printDate = $this->filters['print_date'] ?? now()->format('Y-m-d');
+        $this->authorizeTutorPrintScope(
+            [$record->learner_id],
+            $academicYearId,
+            [(int) $record->class_id],
+        );
 
-        if (! $academicYearId || ! $semesterId) {
-            Notification::make()
-                ->warning()
-                ->title('Filter Tidak Lengkap')
-                ->body('Pilih Tahun Ajaran dan Semester terlebih dahulu.')
-                ->send();
+        if (! $this->isPrintFilterValid()) {
+            $this->notifyIncompletePrintFilters();
 
             return null;
         }
+
+        $this->form->getState();
+
+        $sections = $this->filters['sections'];
+        $academicYearId = (int) $this->filters['academic_year_id'];
+        $semesterId = (int) $this->filters['semester_id'];
+        $printDate = $this->filters['print_date'];
 
         try {
             return app(ReportCardService::class)->generatePdf(
@@ -206,11 +310,13 @@ class CetakRapot extends Page implements HasTable
                 $sections,
                 $printDate,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (\Throwable $exception) {
+            report($exception);
+
             Notification::make()
                 ->warning()
                 ->title('Cetak rapor gagal')
-                ->body($exception->getMessage())
+                ->body($exception instanceof \RuntimeException ? $exception->getMessage() : 'Terjadi kesalahan saat menghasilkan PDF rapor. Pastikan Chrome/Puppeteer tersedia.')
                 ->persistent()
                 ->send();
 
@@ -220,23 +326,30 @@ class CetakRapot extends Page implements HasTable
 
     public function cetakMassal(Collection $records): mixed
     {
-        $sections = $this->filters['sections'] ?? ['cover', 'identitas', 'biodata', 'nilai'];
+        $learnerIds = $records->pluck('learner_id')->values()->toArray();
+        $recordClassIds = $records->pluck('class_id')->filter()->values()->all();
+        $academicYearId = filled($this->filters['academic_year_id'] ?? null)
+            ? (int) $this->filters['academic_year_id']
+            : null;
 
-        $academicYearId = $this->filters['academic_year_id'] ?? null;
-        $semesterId = $this->filters['semester_id'] ?? null;
-        $printDate = $this->filters['print_date'] ?? now()->format('Y-m-d');
+        $this->authorizeTutorPrintScope(
+            $learnerIds,
+            $academicYearId,
+            $recordClassIds,
+        );
 
-        if (! $academicYearId || ! $semesterId) {
-            Notification::make()
-                ->warning()
-                ->title('Filter Tidak Lengkap')
-                ->body('Pilih Tahun Ajaran dan Semester terlebih dahulu.')
-                ->send();
+        if (! $this->isPrintFilterValid()) {
+            $this->notifyIncompletePrintFilters();
 
             return null;
         }
 
-        $learnerIds = $records->pluck('learner_id')->values()->toArray();
+        $this->form->getState();
+
+        $sections = $this->filters['sections'];
+        $academicYearId = (int) $this->filters['academic_year_id'];
+        $semesterId = (int) $this->filters['semester_id'];
+        $printDate = $this->filters['print_date'];
 
         if (count($learnerIds) === 0) {
             Notification::make()
@@ -267,15 +380,62 @@ class CetakRapot extends Page implements HasTable
                 $sections,
                 $printDate,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (\Throwable $exception) {
+            report($exception);
+
             Notification::make()
                 ->warning()
                 ->title('Cetak rapor gagal')
-                ->body($exception->getMessage())
+                ->body($exception instanceof \RuntimeException ? $exception->getMessage() : 'Terjadi kesalahan saat menghasilkan arsip PDF rapor. Pastikan Chrome/Puppeteer tersedia.')
                 ->persistent()
                 ->send();
 
             return null;
+        }
+    }
+
+    /**
+     * Pastikan non-admin hanya mencetak rapor siswa dalam kelas binaan miliknya.
+     *
+     * @param  array<int, int|string>  $learnerIds
+     * @param  array<int, int|string>  $recordClassIds
+     */
+    protected function authorizeTutorPrintScope(array $learnerIds, ?int $academicYearId, array $recordClassIds = []): void
+    {
+        $user = auth()->user();
+
+        if ($user?->hasRole('admin')) {
+            return;
+        }
+
+        $homeroomClassIds = $user?->homeroomTeachers()
+            ->pluck('class_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all() ?? [];
+
+        abort_if($homeroomClassIds === [], 403);
+
+        if ($recordClassIds !== []) {
+            $normalizedRecordClassIds = array_values(array_unique(array_map('intval', $recordClassIds)));
+            abort_unless(array_diff($normalizedRecordClassIds, $homeroomClassIds) === [], 403);
+        }
+
+        $selectedClassId = $this->filters['class_id'] ?? null;
+
+        if (filled($selectedClassId)) {
+            abort_unless(in_array((int) $selectedClassId, $homeroomClassIds, true), 403);
+        }
+
+        $uniqueLearnerIds = array_values(array_unique(array_map('intval', $learnerIds)));
+
+        if ($uniqueLearnerIds !== [] && $academicYearId !== null) {
+            $authorizedCount = ClassLearner::whereIn('learner_id', $uniqueLearnerIds)
+                ->where('academic_year_id', $academicYearId)
+                ->whereIn('class_id', $homeroomClassIds)
+                ->distinct('learner_id')
+                ->count('learner_id');
+
+            abort_unless($authorizedCount === count($uniqueLearnerIds), 403);
         }
     }
 }

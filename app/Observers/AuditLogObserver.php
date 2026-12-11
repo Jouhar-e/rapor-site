@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\AuditLog;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
@@ -49,15 +50,20 @@ class AuditLogObserver
             return;
         }
 
+        $hiddenAttributes = array_values(array_unique(array_merge(
+            ['password', 'remember_token'],
+            $model->getHidden(),
+        )));
+
         $oldValues = match ($action) {
-            'update' => $model->getOriginal(),
-            'delete' => $model->getAttributes(),
+            'update' => Arr::except($model->getOriginal(), $hiddenAttributes),
+            'delete' => Arr::except($model->getAttributes(), $hiddenAttributes),
             default => null,
         };
 
         $newValues = match ($action) {
-            'create' => $model->getAttributes(),
-            'update' => $model->getChanges(),
+            'create' => Arr::except($model->getAttributes(), $hiddenAttributes),
+            'update' => Arr::except($model->getChanges(), $hiddenAttributes),
             default => null,
         };
 

@@ -13,7 +13,7 @@ class ManageClasses extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(), // Cukup begini saja, hapus ->modalWidth(...)
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'), // Cukup begini saja, hapus ->modalWidth(...)
         ];
     }
 }

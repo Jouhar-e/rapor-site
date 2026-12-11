@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsXlsxRows;
 use App\Filament\Resources\Tutors\TutorResource;
 use App\Models\ImportHistory;
 use App\Services\ExcelService;
@@ -16,20 +17,20 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportTutor extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LoadsXlsxRows;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $title = 'Import Tutor';
+    protected static ?string $title = 'Impor Tutor';
 
-    protected ?string $heading = 'Import Tutor';
+    protected ?string $heading = 'Impor Tutor';
 
     protected string $view = 'filament.pages.import-tutor';
 
@@ -81,9 +82,11 @@ class ImportTutor extends Page implements HasTable
             return;
         }
 
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $worksheet = $spreadsheet->getActiveSheet();
-        $rows = $worksheet->toArray();
+        $rows = $this->loadXlsxRows($file->getRealPath());
+
+        if ($rows === null) {
+            return;
+        }
 
         if (empty($rows)) {
             $this->addError('data.file', 'File Excel kosong.');
@@ -132,6 +135,8 @@ class ImportTutor extends Page implements HasTable
         $headers = session('import_tutor_headers', []);
 
         if (empty($records)) {
+            $this->notifyImportSessionExpired();
+
             return;
         }
 
@@ -147,7 +152,7 @@ class ImportTutor extends Page implements HasTable
                 'phone' => $row['phone'] ?? '',
                 'email' => $row['email'] ?? '',
                 'is_active' => filter_var($row['is_active'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true,
-                'password' => $row['password'] ?? 'password123',
+                'password' => filled($row['password'] ?? null) ? $row['password'] : null,
             ];
         }
 
@@ -227,10 +232,10 @@ class ImportTutor extends Page implements HasTable
                     ->sortable(),
             ])
             ->actions([
-                Action::make('unduh_error')
-                    ->label('Unduh Error')
+                Action::make('unduh_error')->outlined()
+                    ->label('Unduh Rincian Kesalahan')
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->color('danger')
+                    ->color('success')
                     ->url(fn (ImportHistory $record): string => route('import.errors', $record))
                     ->visible(fn (ImportHistory $record): bool => ! empty($record->errors)),
             ]);
@@ -245,19 +250,19 @@ class ImportTutor extends Page implements HasTable
     {
         return [
             TutorResource::getUrl('index') => 'Tutor',
-            'Import Tutor',
+            'Impor Tutor',
         ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadTemplate')
-                ->label('Unduh Format Excel')
+            Action::make('downloadTemplate')->outlined()
+                ->label('Unduh Template Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->action('downloadTemplate')
-                ->color('gray'),
-            Action::make('back')
+                ->color('success'),
+            Action::make('back')->outlined()
                 ->label('Kembali ke Data Tutor')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => TutorResource::getUrl('index'))

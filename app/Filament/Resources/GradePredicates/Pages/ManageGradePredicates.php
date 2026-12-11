@@ -13,7 +13,7 @@ class ManageGradePredicates extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->color('primary')->icon('heroicon-m-plus'),
         ];
     }
 }

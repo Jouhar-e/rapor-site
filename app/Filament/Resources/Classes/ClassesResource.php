@@ -17,12 +17,14 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
@@ -53,20 +55,20 @@ class ClassesResource extends Resource
     public static function rombelActions(): array
     {
         return [
-            Action::make('homeroomTeachers')
+            Action::make('homeroomTeachers')->outlined()
                 ->label('Wali Kelas')
-                ->icon('heroicon-o-user-circle')
-                ->color('info')
+                ->icon('heroicon-o-user-group')
+                ->color('gray')
                 ->url(fn (Model $record): string => static::getUrl('homeroom-teachers', ['record' => $record])),
-            Action::make('learners')
+            Action::make('learners')->outlined()
                 ->label('Peserta Didik')
-                ->icon('heroicon-o-users')
-                ->color('success')
+                ->icon('heroicon-o-academic-cap')
+                ->color('gray')
                 ->url(fn (Model $record): string => static::getUrl('learners', ['record' => $record])),
-            Action::make('subjects')
+            Action::make('subjects')->outlined()
                 ->label('Mata Pelajaran')
-                ->icon('heroicon-o-book-open')
-                ->color('warning')
+                ->icon('heroicon-o-table-cells')
+                ->color('gray')
                 ->url(fn (Model $record): string => static::getUrl('subjects', ['record' => $record])),
         ];
     }
@@ -111,6 +113,9 @@ class ClassesResource extends Resource
                                 ->label('Keterangan')
                                 ->default(null)
                                 ->columnSpanFull(),
+                            Toggle::make('is_archived')
+                                ->label('Diarsipkan')
+                                ->default(false),
                         ]),
                 ])
                     ->nextAction(fn (Action $action): Action => $action->label('Lanjut'))
@@ -153,6 +158,11 @@ class ClassesResource extends Resource
                         default => $state,
                     })
                     ->searchable(),
+                TextColumn::make('is_archived')
+                    ->label('Diarsipkan')
+                    ->badge()
+                    ->formatStateUsing(fn (bool $state): string => $state ? 'Diarsipkan' : 'Aktif')
+                    ->color(fn (bool $state): string => $state ? 'gray' : 'success'),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime()
@@ -165,16 +175,37 @@ class ClassesResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                TernaryFilter::make('is_archived')
+                    ->label('Status Arsip')
+                    ->placeholder('Semua kelas')
+                    ->trueLabel('Diarsipkan')
+                    ->falseLabel('Belum diarsipkan'),
             ])
             ->recordActions([
                 ActionGroup::make(static::rombelActions())
                     ->label('Kelola Rombel')
-                    ->icon('heroicon-o-cog-6-tooth')
+                    ->icon('heroicon-o-table-cells')
                     ->color('info')
-                    ->button(),
-                EditAction::make(),
-                DeleteAction::make()
+                    ->button()
+                    ->outlined(),
+                Action::make('archive')
+                    ->label('Arsipkan')
+                    ->icon('heroicon-o-archive-box')
+                    ->color('gray')
+                    ->outlined()
+                    ->requiresConfirmation()
+                    ->visible(fn (Classes $record): bool => ! $record->is_archived)
+                    ->action(fn (Classes $record) => $record->update(['is_archived' => true])),
+                Action::make('restore')
+                    ->label('Aktifkan Kembali')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('success')
+                    ->outlined()
+                    ->requiresConfirmation()
+                    ->visible(fn (Classes $record): bool => $record->is_archived)
+                    ->action(fn (Classes $record) => $record->update(['is_archived' => false])),
+                EditAction::make()->color('gray')->outlined()->iconButton()->icon('heroicon-o-pencil-square'),
+                DeleteAction::make()->color('danger')->outlined()->iconButton()->icon('heroicon-o-trash')
                     ->before(function (DeleteAction $action, Classes $record) {
                         if ($record->classLearners()->count() > 0) {
                             Notification::make()
@@ -216,7 +247,7 @@ class ClassesResource extends Resource
             ->emptyStateIcon('heroicon-o-building-library')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->color('danger')->icon('heroicon-o-trash')
                         ->before(function (DeleteBulkAction $action, $records) {
                             foreach ($records as $record) {
                                 if ($record->classLearners()->count() > 0 || $record->subjects()->count() > 0 || $record->homeroomTeachers()->count() > 0 || $record->sourcePromotionMappings()->count() > 0 || $record->destinationPromotionMappings()->count() > 0) {

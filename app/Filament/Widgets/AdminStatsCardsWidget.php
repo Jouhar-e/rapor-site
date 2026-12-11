@@ -28,12 +28,22 @@ class AdminStatsCardsWidget extends Widget
         $now = now();
         $startOfMonth = $now->copy()->startOfMonth();
 
-        $newTutors = Tutor::whereBetween('created_at', [$startOfMonth, $now])->count();
-        $newLearners = Learner::whereBetween('created_at', [$startOfMonth, $now])->count();
-        $totalTutors = Tutor::count();
-        $totalLearners = Learner::count();
-        $activeLearners = Learner::where('status', 'aktif')->count();
-        $totalAlumni = Learner::where('status', 'alumni')->count();
+        $tutorStats = Tutor::selectRaw(
+            'COUNT(*) as total, SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as new_count',
+            [$startOfMonth, $now],
+        )->first();
+
+        $learnerStats = Learner::selectRaw(
+            "COUNT(*) as total, SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as new_count, SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN status = 'alumni' THEN 1 ELSE 0 END) as alumni_count",
+            [$startOfMonth, $now],
+        )->first();
+
+        $newTutors = (int) ($tutorStats?->new_count ?? 0);
+        $newLearners = (int) ($learnerStats?->new_count ?? 0);
+        $totalTutors = (int) ($tutorStats?->total ?? 0);
+        $totalLearners = (int) ($learnerStats?->total ?? 0);
+        $activeLearners = (int) ($learnerStats?->active_count ?? 0);
+        $totalAlumni = (int) ($learnerStats?->alumni_count ?? 0);
 
         return [
             'cards' => [

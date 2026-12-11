@@ -9,6 +9,7 @@ use App\Models\Grade;
 use App\Models\Semester;
 use App\Models\Subject;
 use App\Services\ExcelService;
+use App\Support\ReferenceDataCache;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -51,20 +52,43 @@ class ExportGrade extends Page
                     ->schema([
                         Select::make('academic_year_id')
                             ->label('Tahun Ajaran')
-                            ->options(AcademicYear::where('is_archived', false)->where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn (): array => ReferenceDataCache::academicYearOptions())
+                            ->default(fn (): ?int => ReferenceDataCache::activeAcademicYear()['id'] ?? null)
                             ->required()
-                            ->reactive()
-                            ->afterStateUpdated(fn ($state, callable $set) => $set('semester_id', null)),
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set): void {
+                                $activeSemester = filled($state)
+                                    ? ReferenceDataCache::activeSemesterForYear((int) $state)
+                                    : null;
+                                $set('semester_id', $activeSemester['id'] ?? null);
+                            }),
                         Select::make('semester_id')
                             ->label('Semester')
-                            ->options(fn (callable $get) => $get('academic_year_id')
-                                ? Semester::where('academic_year_id', $get('academic_year_id'))->whereHas('academicYear', fn ($q) => $q->where('is_archived', false))->pluck('name', 'id')
-                                : [])
+                            ->options(fn (callable $get): array => ReferenceDataCache::semesterOptions(
+                                filled($get('academic_year_id')) ? (int) $get('academic_year_id') : null,
+                            ))
+                            ->default(function (): ?int {
+                                $activeYear = ReferenceDataCache::activeAcademicYear();
+
+                                return $activeYear
+                                    ? (ReferenceDataCache::activeSemesterForYear((int) $activeYear['id'])['id'] ?? null)
+                                    : null;
+                            })
                             ->required()
-                            ->reactive(),
+                            ->live(),
                         Select::make('class_id')
                             ->label('Kelas')
-                            ->options(Classes::pluck('name', 'id'))
+                            ->options(function () {
+                                $user = auth()->user();
+
+                                if ($user?->hasRole('admin')) {
+                                    return Classes::pluck('name', 'id');
+                                }
+
+                                $classIds = $user?->homeroomTeachers()->pluck('class_id') ?? collect();
+
+                                return Classes::whereIn('id', $classIds)->pluck('name', 'id');
+                            })
                             ->required()
                             ->reactive()
                             ->afterStateUpdated(fn ($state, callable $set) => $set('subject_id', null)),
@@ -82,7 +106,25 @@ class ExportGrade extends Page
 
     public function export(): StreamedResponse
     {
+        $user = auth()->user();
+        $rawClassId = $this->data['class_id'] ?? null;
+
+        if ($rawClassId !== null && ! $user?->hasRole('admin')) {
+            $allowedClassIds = $user?->homeroomTeachers()->pluck('class_id')->map(fn ($id): int => (int) $id)->all() ?? [];
+            abort_unless(in_array((int) $rawClassId, $allowedClassIds, true), 403);
+        }
+
         $state = $this->form->getState();
+
+        if (! $user?->hasRole('admin')) {
+            $allowedClassIds = $user?->homeroomTeachers()->pluck('class_id')->map(fn ($id): int => (int) $id)->all() ?? [];
+            abort_unless(in_array((int) ($state['class_id'] ?? 0), $allowedClassIds, true), 403);
+        }
+
+        $subjectExistsInClass = Subject::where('id', $state['subject_id'])
+            ->where('class_id', $state['class_id'])
+            ->exists();
+        abort_unless($subjectExistsInClass, 403);
 
         $grades = Grade::with(['learner', 'subject'])
             ->where('academic_year_id', $state['academic_year_id'])
@@ -126,14 +168,14 @@ class ExportGrade extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('back')
+            Action::make('export')->color('success')->outlined()->icon('heroicon-o-arrow-down-tray')
+                ->label('Unduh Excel')
+                ->action('export'),
+            Action::make('back')->outlined()
                 ->label('Kembali ke Input Nilai')
                 ->icon('heroicon-o-arrow-left')
                 ->url(fn (): string => GradeResource::getUrl('index'))
                 ->color('gray'),
-            Action::make('export')
-                ->label('Unduh Excel')
-                ->action('export'),
         ];
     }
 }

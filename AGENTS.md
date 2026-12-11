@@ -130,7 +130,7 @@ Semua import pakai **PhpSpreadsheet `IOFactory`** untuk parse `.xlsx`. Export pa
 
 **Import Peserta Didik** punya mode di `ImportService`: `MODE_SKIP` (default — siswa yang cocok dilewati, tidak ditimpa) dan `MODE_UPDATE` (timpa semua field yang dipetakan). Mode disimpan di `import_histories.mode` dan ikut dicatat di audit log.
 
-**Identitas siswa** dicocokkan dengan prioritas **NISN → NIS → nama + tanggal lahir + nama ibu** untuk create *dan* update. NIS/NISN boleh kosong; jika keduanya kosong, kombinasi tiga field wajib diisi. Siswa baru tanpa NIS/NISN tetap ditambahkan dengan `nis` dan `nisn` bernilai NULL (bukan placeholder). Ambiguitas (duplikat NISN/NIS/kombinasi) atau identitas yang bertentangan menghasilkan error dan tidak menimpa data. `nis` sudah nullable (migration `2026_11_29_130000_make_learners_nis_nullable.php`); `nisn` sengaja tidak di-unique di DB, deteksi duplikat dilakukan di aplikasi.
+**Identitas siswa** dicocokkan dengan prioritas **NISN → NIS → nama + tanggal lahir** untuk create *dan* update. Nama ibu hanya dipakai sebagai pemecah jika nama dan tanggal lahir cocok dengan lebih dari satu siswa. Nilai kosong, `null`, dan `-` pada NIS/NISN dianggap tidak ada (disimpan `null` saat create). Saat mode update, sel kosong atau `-` tidak menimpa data lama. NIS/NISN baru diisi hanya jika belum milik siswa lain; bentrok identitas atau hasil yang tetap ganda ditolak. `nis` sudah nullable (migration `2026_11_29_130000_make_learners_nis_nullable.php`); `nisn` sengaja tidak di-unique di DB, deteksi duplikat dilakukan di aplikasi.
 
 **Import transaksi** (nilai/presensi/catatan wali/ekstrakurikuler) menerima `nisn` atau kombinasi identitas sebagai pengganti `nis`; `learner_id` eksplisit tetap didukung dan mengabaikan pencocokan identitas. Template XLSX menyertakan `nis`, `nisn`, `name`, `birth_date`, dan `mother_name`.
 
@@ -294,6 +294,13 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 # Deployment
 
 - Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
+
+=== tests rules ===
+
+# Test Enforcement
+
+- Every change must be programmatically tested. Write a new test or update an existing test, then run the affected tests to make sure they pass.
+- Run the minimum number of tests needed to ensure code quality and speed. Use `php artisan test --compact` with a specific filename or filter.
 
 === laravel/core rules ===
 
